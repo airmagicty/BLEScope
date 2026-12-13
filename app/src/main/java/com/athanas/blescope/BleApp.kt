@@ -6,6 +6,7 @@ import com.athanas.blescope.ble.ProfileStore
 import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.ThemeManager
+import com.athanas.blescope.settings.DeviceBook
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.log.FileLogSink
 
@@ -19,6 +20,7 @@ class BleApp : Application() {
         EventLog.attachSink(sink)
         Knowledge.init(this)
         ProfileStore.init(this)
+        DeviceBook.init(this)
 
         EventLog.info(
             "APP",

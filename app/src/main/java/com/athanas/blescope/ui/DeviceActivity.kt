@@ -11,6 +11,8 @@ import android.text.InputType
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +38,7 @@ import com.athanas.blescope.databinding.ActivityDeviceBinding
 import com.athanas.blescope.databinding.DialogWriteBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
+import com.athanas.blescope.settings.DeviceBook
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ class DeviceActivity : AppCompatActivity() {
         const val EXTRA_ADDRESS = "extra_address"
         const val EXTRA_NAME = "extra_name"
         const val EXTRA_RAW = "extra_raw"
+        const val EXTRA_AUTO_CONNECT = "extra_auto_connect"
         private const val DEFAULT_SCRIPT =
             "[{\"op\":\"read\",\"uuid\":\"2A19\"},{\"op\":\"delay\",\"ms\":1000},{\"op\":\"read_all\"}]"
     }
@@ -82,6 +86,7 @@ class DeviceActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDeviceBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         val address = intent.getStringExtra(EXTRA_ADDRESS)
@@ -128,6 +133,34 @@ class DeviceActivity : AppCompatActivity() {
         }
 
         EventLog.info("DEVICE", "открыто $address ${deviceName.orEmpty()}")
+
+        if (intent.getBooleanExtra(EXTRA_AUTO_CONNECT, false)) {
+            binding.connectButton.post { requestToggle() }
+        }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_device, menu)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val item = menu.findItem(R.id.action_favorite)
+        val favorite = DeviceBook.isFavorite(device.address)
+        item?.setIcon(if (favorite) R.drawable.ic_star else R.drawable.ic_star_border)
+        item?.title = if (favorite) "Убрать из избранного" else "В избранное"
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_favorite) {
+            val favorite = DeviceBook.toggleFavorite(device.address, deviceName ?: device.address)
+            toast(if (favorite) "Добавлено в избранное" else "Удалено из избранного")
+            EventLog.info("BOOK", "избранное: ${device.address} -> $favorite")
+            invalidateOptionsMenu()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 
     private fun requestToggle() {
@@ -176,6 +209,7 @@ class DeviceActivity : AppCompatActivity() {
             }
             connected = true
             services = found
+            DeviceBook.touch(device.address, deviceName ?: device.address)
             binding.connectButton.text = "Отключиться"
             binding.autoScanButton.isEnabled = true
             binding.cloneButton.isEnabled = true

@@ -23,8 +23,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Что здесь происходит: телефон становится BLE-периферией и транслирует выбранный рекламный пакет.\n\n1. Manufacturer Data — HEX-строка: первые 2 байта company ID (например, 4C 00 = Apple), дальше данные.\n2. Service UUID — необязательно: 16 бит (180F) или 128 бит.\n3. «Запустить рекламу» — пакет идёт 30 секунд и гаснет сам; «Остановить» — сразу.\n\nОграничения: Android не даёт подменить Local Name (в пакете будет имя вашего адаптера), максимум 31 байт. Ниже — отдельный GATT-сервер NUS для проверки собственных клиентов."
+            android:text="Телефон транслирует выбранный рекламный пакет (как маяк). Выберите готовый тип или введите свой, затем нажмите «Отправить пакет» — он идёт 30 секунд и гаснет сам.\n\nManufacturer Data — первые 2 байта company ID (4C 00 = Apple) и данные. Service Data — UUID: HEX. Ограничения: Local Name Android не подменяет, пакет не больше 31 байта."
             android:textSize="12sp" />
+
+        <Spinner
+            android:id="@+id/presetSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <TextView
+            android:id="@+id/presetDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="11sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -60,6 +72,22 @@
             android:maxLines="1"
             android:fontFamily="monospace" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Service Data (UUID: HEX, необязательно)"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/emulateServiceData"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="FE2C: CC 43 8E"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="2"
+            android:fontFamily="monospace" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -67,15 +95,17 @@
 
             <Button
                 android:id="@+id/emulateStart"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/emulate_start" />
+                android:layout_weight="1"
+                android:text="Отправить пакет" />
 
             <Button
                 android:id="@+id/emulateStop"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:enabled="false"
                 android:text="@string/emulate_stop" />
         </LinearLayout>

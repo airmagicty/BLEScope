@@ -8,10 +8,13 @@ import android.view.Menu
 import android.view.MenuItem
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import android.view.View
+import android.widget.PopupMenu
 import androidx.fragment.app.Fragment
 import com.athanas.blescope.R
 import com.athanas.blescope.databinding.ActivityMainBinding
 import com.athanas.blescope.settings.Prefs
+import com.athanas.blescope.settings.DeviceBook
 
 class MainActivity : AppCompatActivity() {
 
@@ -60,6 +63,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_favorites) {
+            showBook()
+            return true
+        }
         if (item.itemId == R.id.action_settings) {
             startActivity(android.content.Intent(this, SettingsActivity::class.java))
             return true
@@ -69,6 +76,29 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun showBook() {
+        val anchor: View = binding.toolbar.findViewById(R.id.action_favorites) ?: binding.toolbar
+        val popup = PopupMenu(this, anchor)
+        val entries = DeviceBook.list()
+        if (entries.isEmpty()) {
+            popup.menu.add("Пока пусто: откройте устройство и нажмите ☆").isEnabled = false
+        } else {
+            entries.take(12).forEach { entry ->
+                val title = (if (entry.favorite) "★ " else "• ") + entry.name
+                popup.menu.add(title).setOnMenuItemClickListener {
+                    startActivity(
+                        android.content.Intent(this, DeviceActivity::class.java)
+                            .putExtra(DeviceActivity.EXTRA_ADDRESS, entry.address)
+                            .putExtra(DeviceActivity.EXTRA_NAME, entry.name)
+                            .putExtra(DeviceActivity.EXTRA_AUTO_CONNECT, true)
+                    )
+                    true
+                }
+            }
+        }
+        popup.show()
     }
 
     private fun showHelp() {

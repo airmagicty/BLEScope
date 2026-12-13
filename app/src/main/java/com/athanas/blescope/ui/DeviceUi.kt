@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.le.ScanResult
 import com.athanas.blescope.ble.AdParser
 import com.athanas.blescope.ble.Knowledge
+import com.athanas.blescope.ble.BleUuids
 
 class DeviceUi(
     val address: String,
@@ -31,6 +32,13 @@ class DeviceUi(
     /** Подпись для карты: имя, иначе Fast Pair/вендор, иначе хвост адреса. */
     val label: String
         get() = name ?: fastPairLabel ?: vendor ?: "id ${address.takeLast(5)}"
+
+    val kind: Knowledge.DeviceKind
+        get() = Knowledge.deviceKind(
+            name,
+            fastPairLabel,
+            AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) }
+        )
 
     val summary: String
         get() {

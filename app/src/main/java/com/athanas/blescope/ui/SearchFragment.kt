@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -27,6 +29,7 @@ import com.athanas.blescope.databinding.FragmentSearchBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.Prefs
+import com.athanas.blescope.ble.Knowledge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -69,9 +72,26 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.namedOnly.isChecked = Prefs.namedOnlyDefault
         binding.rssiValue.text = "${minRssi()} dBm"
 
+        binding.typeFilter.adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            arrayOf("Все типы", "Наушники", "Часы/браслеты", "Трекеры")
+        )
+        binding.typeFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                rebuild()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
         binding.viewToggle.check(R.id.modeList)
         binding.viewToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (isChecked) showMap(checkedId == R.id.modeMap)
+            if (isChecked) {
+                val map = checkedId == R.id.modeMap
+                Prefs.searchMapMode = map
+                showMap(map)
+            }
         }
         binding.rssiSeek.setOnSeekBarChangeListener(object :
             android.widget.SeekBar.OnSeekBarChangeListener {
@@ -97,6 +117,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
 
         AppControl.register("search") { stopScan() }
+        val mapMode = Prefs.searchMapMode
+        binding.viewToggle.check(if (mapMode) R.id.modeMap else R.id.modeList)
+        showMap(mapMode)
         if (savedInstanceState == null && Prefs.autoScan) requestStart() else {
             binding.searchStatus.text = "Готово к сканированию — нажмите «Старт»"
         }
@@ -211,6 +234,16 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun matches(device: DeviceUi): Boolean {
         if (device.rssi < minRssi()) return false
         if (binding.namedOnly.isChecked && device.name.isNullOrBlank()) return false
+        val type = binding.typeFilter.selectedItemPosition
+        if (type > 0) {
+            val expected = when (type) {
+                1 -> Knowledge.DeviceKind.HEADPHONES
+                2 -> Knowledge.DeviceKind.WATCH
+                3 -> Knowledge.DeviceKind.TRACKER
+                else -> Knowledge.DeviceKind.OTHER
+            }
+            if (device.kind != expected) return false
+        }
         val query = binding.filterName.text?.toString()?.trim().orEmpty()
         if (query.isEmpty()) return true
         return device.label.contains(query, ignoreCase = true) ||

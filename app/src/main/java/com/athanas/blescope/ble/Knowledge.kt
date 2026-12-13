@@ -11,6 +11,8 @@ import java.util.UUID
  */
 object Knowledge {
 
+    enum class DeviceKind { HEADPHONES, WATCH, TRACKER, OTHER }
+
     private val companies = HashMap<Int, String>(4096)
     private val services = HashMap<Int, String>(128)
     private val characteristics = HashMap<Int, String>(640)
@@ -122,6 +124,28 @@ object Knowledge {
             else -> "тип не определён"
         }
     }
+
+    fun deviceKind(
+        name: String?,
+        fastPairName: String?,
+        serviceUuids: List<UUID>
+    ): DeviceKind {
+        val text = (name.orEmpty() + " " + fastPairName.orEmpty()).lowercase(Locale.ROOT)
+        return when {
+            text.containsAny(
+                "tracker", "airtag", "smarttag", "chipolo", "tile", "locator", "find my"
+            ) -> DeviceKind.TRACKER
+            text.containsAny("watch", "band", "amazfit", "garmin", "fitbit") -> DeviceKind.WATCH
+            text.containsAny(
+                "buds", "headphone", "earbud", "airpods", "wh-", "wf-", "speaker",
+                "soundbar", "freebuds", "enco", "tws"
+            ) -> DeviceKind.HEADPHONES
+            else -> DeviceKind.OTHER
+        }
+    }
+
+    private fun String.containsAny(vararg needles: String): Boolean =
+        needles.any { contains(it, ignoreCase = true) }
 
     private fun load(context: Context, asset: String): Map<Int, String> {
         val result = HashMap<Int, String>(1024)

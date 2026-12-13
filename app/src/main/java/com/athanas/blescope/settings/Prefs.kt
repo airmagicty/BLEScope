@@ -45,4 +45,9 @@ object Prefs {
     var demoSeconds: Int
         get() = prefs.getInt("demo_seconds", 30)
         set(value) = prefs.edit().putInt("demo_seconds", value.coerceIn(1, 60)).apply()
+
+    /** Последний выбранный вид экрана «Поиск»: false — список, true — карта. */
+    var searchMapMode: Boolean
+        get() = prefs.getBoolean("search_map_mode", false)
+        set(value) = prefs.edit().putBoolean("search_map_mode", value).apply()
 }
