@@ -1,0 +1,131 @@
+package com.athanas.blescope.ble
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.athanas.blescope.log.EventLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Хранилище профилей рекламы в SharedPreferences (JSON).
+ * Профиль создаётся из сохранённого устройства или вручную и переиспользуется
+ * в спам-ротации и клонировании.
+ */
+object ProfileStore {
+
+    private const val PREFS = "blescope_profiles_v1"
+    private const val KEY = "profiles"
+
+    private lateinit var prefs: SharedPreferences
+    private val _profiles = MutableStateFlow<List<AdProfile>>(emptyList())
+    val profiles: StateFlow<List<AdProfile>> = _profiles.asStateFlow()
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = load()
+        if (stored.isEmpty()) {
+            _profiles.value = defaults()
+            persist()
+            EventLog.info("PROFILE", "загружены профили по умолчанию: ${defaults().size}")
+        } else {
+            _profiles.value = stored
+        }
+    }
+
+    fun add(profile: AdProfile): Boolean {
+        if (!profile.isValid()) return false
+        if (_profiles.value.any { it.id == profile.id }) return false
+        _profiles.update { it + profile }
+        persist()
+        EventLog.info("PROFILE", "добавлен профиль ${profile.name}", details = profile.summary())
+        return true
+    }
+
+    fun remove(id: String) {
+        val removed = _profiles.value.firstOrNull { it.id == id } ?: return
+        _profiles.update { list -> list.filterNot { it.id == id } }
+        persist()
+        EventLog.info("PROFILE", "удалён профиль ${removed.name}")
+    }
+
+    fun byId(id: String): AdProfile? = _profiles.value.firstOrNull { it.id == id }
+
+    private fun persist() {
+        if (!::prefs.isInitialized) return
+        prefs.edit().putString(KEY, encode(_profiles.value)).apply()
+    }
+
+    private fun encode(list: List<AdProfile>): String {
+        val array = JSONArray()
+        list.forEach { profile ->
+            val objectJson = JSONObject()
+            objectJson.put("id", profile.id)
+            objectJson.put("name", profile.name)
+            objectJson.put("mfg", profile.manufacturerHex ?: JSONObject.NULL)
+            objectJson.put("connectable", profile.connectable)
+            objectJson.put("source", profile.source ?: JSONObject.NULL)
+            val uuids = JSONArray()
+            profile.serviceUuids.forEach { uuids.put(it) }
+            objectJson.put("uuids", uuids)
+            array.put(objectJson)
+        }
+        return array.toString()
+    }
+
+    private fun load(): List<AdProfile> {
+        val raw = prefs.getString(KEY, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val objectJson = array.optJSONObject(index) ?: return@mapNotNull null
+                val uuids = objectJson.optJSONArray("uuids")
+                val list = ArrayList<String>()
+                if (uuids != null) {
+                    for (i in 0 until uuids.length()) list += uuids.optString(i)
+                }
+                AdProfile(
+                    id = objectJson.optString("id"),
+                    name = objectJson.optString("name"),
+                    manufacturerHex = if (objectJson.isNull("mfg")) null else objectJson.optString("mfg"),
+                    serviceUuids = list,
+                    connectable = objectJson.optBoolean("connectable", false),
+                    source = if (objectJson.isNull("source")) null else objectJson.optString("source")
+                )
+            }.filter { it.id.isNotBlank() && it.isValid() }
+        }.getOrElse {
+            EventLog.warn("PROFILE", "не удалось прочитать профили", throwable = it)
+            emptyList()
+        }
+    }
+
+    private fun defaults(): List<AdProfile> = listOf(
+        AdProfile(
+            id = "preset-airpods",
+            name = "Apple Proximity (шаблон AirPods-like)",
+            manufacturerHex = "4C 00 07 19 01 02 03 04 05 06 07 08 09 0A 0B 0C",
+            serviceUuids = emptyList(),
+            source = "preset"
+        ),
+        AdProfile(
+            id = "preset-ibeacon",
+            name = "iBeacon (шаблон)",
+            manufacturerHex = "4C 00 02 15 E2 C5 6D B5 DF FB 48 D2 B0 60 D0 F5 A7 10 96 E0 00 01 00 02 C5",
+            serviceUuids = emptyList(),
+            source = "preset"
+        ),
+        AdProfile(
+            id = "preset-samsung",
+            name = "Samsung Buds (шаблон)",
+            manufacturerHex = "75 00 01 00 00 00 00 00",
+            serviceUuids = emptyList(),
+            source = "preset"
+        )
+    )
+
+    fun profileIdFor(address: String): String = "dev-" + UUID.nameUUIDFromBytes(address.toByteArray()).toString()
+}

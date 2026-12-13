@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/emulateWarning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#22C62828"
+            android:padding="8dp"
+            android:text="@string/emulate_warning"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/emulateMfg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/emulate_mfg"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="2"
+            android:fontFamily="monospace" />
+
+        <EditText
+            android:id="@+id/emulateService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/emulate_service"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:fontFamily="monospace" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/emulateStart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/emulate_start" />
+
+            <Button
+                android:id="@+id/emulateStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:enabled="false"
+                android:text="@string/emulate_stop" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/emulateStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Реклама не запущена."
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <TextView
+            android:id="@+id/nusTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/nus_title"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Клиент пишет в RX (6E400002-…), сервер уведомляет через TX (6E400003-…)."
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/nusStart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Запустить сервер" />
+
+            <Button
+                android:id="@+id/nusStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:enabled="false"
+                android:text="Остановить" />
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/nusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Текст уведомления"
+            android:importantForAutofill="no"
+            android:inputType="text" />
+
+        <Button
+            android:id="@+id/nusSend"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Отправить в TX" />
+
+        <TextView
+            android:id="@+id/nusStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Сервер не запущен."
+            android:textSize="12sp" />
+
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_scan"
+        android:icon="@drawable/ic_scan"
+        android:title="@string/tab_scan" />
+    <item
+        android:id="@+id/nav_attack"
+        android:icon="@drawable/ic_attack"
+        android:title="@string/tab_attack" />
+    <item
+        android:id="@+id/nav_emulate"
+        android:icon="@drawable/ic_emulate"
+        android:title="@string/tab_emulate" />
+    <item
+        android:id="@+id/nav_log"
+        android:icon="@drawable/ic_log"
+        android:title="@string/tab_log" />
+</menu>

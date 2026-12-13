@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#22C62828"
+            android:padding="8dp"
+            android:text="Только для собственных устройств и изолированного стенда. Массовая имитация чужих BLE-устройств создаёт радиопомехи и может преследоваться по закону."
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Спам: ротация рекламных пакетов"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/spamSelection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Профили не выбраны"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/spamPick"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Выбрать профили" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/spamDwell"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Dwell, мс"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:text="250"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/spamDuration"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Длительность, с"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:text="30"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/spamStart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Старт спама" />
+
+            <Button
+                android:id="@+id/spamStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:enabled="false"
+                android:text="Стоп" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/spamStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ротация не запущена"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Клон: реклама выбранного профиля"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/cloneSelection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Профиль не выбран"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/clonePick"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Выбрать профиль" />
+
+            <Button
+                android:id="@+id/cloneStart"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Запустить клон" />
+
+            <Button
+                android:id="@+id/cloneStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:enabled="false"
+                android:text="Стоп" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/cloneStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Клон не запущен"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="16dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Профили"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/profilesSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/profileDelete"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Удалить профиль…" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Профили создаются из карточки устройства: откройте скан → устройство → «Сохранить профиль»."
+            android:textSize="11sp" />
+
+    </LinearLayout>
+</ScrollView>

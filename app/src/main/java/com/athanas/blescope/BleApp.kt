@@ -1,0 +1,34 @@
+package com.athanas.blescope
+
+import android.app.Application
+import android.os.Build
+import com.athanas.blescope.ble.ProfileStore
+import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.log.FileLogSink
+
+class BleApp : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        val sink = FileLogSink(this)
+        EventLog.attachSink(sink)
+        ProfileStore.init(this)
+
+        EventLog.info(
+            "APP",
+            "запуск BLEScope",
+            details = "Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT}, файл журнала: ${sink.logFile().absolutePath}"
+        )
+
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            EventLog.error(
+                "CRASH",
+                "необработанное исключение в потоке ${thread.name}",
+                throwable = error
+            )
+            sink.flush()
+            previous?.uncaughtException(thread, error)
+        }
+    }
+}

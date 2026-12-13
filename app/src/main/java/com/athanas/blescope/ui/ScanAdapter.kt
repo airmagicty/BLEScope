@@ -1,0 +1,79 @@
+package com.athanas.blescope.ui
+
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.RecyclerView
+import com.athanas.blescope.R
+import com.athanas.blescope.databinding.ItemDeviceBinding
+import java.util.Locale
+
+class ScanAdapter(
+    private val onClick: (DeviceUi) -> Unit
+) : RecyclerView.Adapter<ScanAdapter.VH>() {
+
+    private val items = ArrayList<DeviceUi>()
+
+    class VH(val binding: ItemDeviceBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(ItemDeviceBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val device = items[position]
+        val b = holder.binding
+        b.deviceName.text = device.displayName
+        b.deviceAddress.text = device.address
+        b.deviceSummary.text = device.summary
+        b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
+        b.deviceRssi.setTextColor(rssiColor(b.root.context, device.rssi))
+        b.deviceSeen.text = seenText(device.lastSeen)
+        b.root.setOnClickListener { onClick(device) }
+    }
+
+    fun submitAll(devices: Collection<DeviceUi>) {
+        items.clear()
+        items.addAll(devices.sortedByDescending { it.rssi })
+        notifyDataSetChanged()
+    }
+
+    fun refresh(device: DeviceUi, visible: Boolean) {
+        val index = items.indexOfFirst { it.address == device.address }
+        when {
+            visible && index >= 0 -> notifyItemChanged(index)
+            visible -> {
+                val place = items.indexOfFirst { it.rssi < device.rssi }
+                val at = if (place < 0) items.size else place
+                items.add(at, device)
+                notifyItemInserted(at)
+            }
+            index >= 0 -> {
+                items.removeAt(index)
+                notifyItemRemoved(index)
+            }
+        }
+    }
+
+    fun clear() {
+        items.clear()
+        notifyDataSetChanged()
+    }
+
+    private fun seenText(lastSeen: Long): String {
+        val delta = (System.currentTimeMillis() - lastSeen) / 1000
+        return when {
+            delta < 2 -> "сейчас"
+            delta < 60 -> "$delta с"
+            else -> "${delta / 60} мин"
+        }
+    }
+
+    private fun rssiColor(context: Context, rssi: Int): Int = when {
+        rssi >= -65 -> ContextCompat.getColor(context, R.color.rssi_strong)
+        rssi >= -80 -> ContextCompat.getColor(context, R.color.rssi_medium)
+        else -> ContextCompat.getColor(context, R.color.rssi_weak)
+    }
+}

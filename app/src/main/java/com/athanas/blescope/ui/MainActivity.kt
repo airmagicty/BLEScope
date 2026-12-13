@@ -1,0 +1,57 @@
+package com.athanas.blescope.ui
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import com.athanas.blescope.R
+import com.athanas.blescope.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        setSupportActionBar(binding.toolbar)
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            show(item.itemId)
+            true
+        }
+        if (savedInstanceState == null) {
+            binding.bottomNav.selectedItemId = R.id.nav_scan
+        } else {
+            binding.toolbar.setTitle(titleFor(binding.bottomNav.selectedItemId))
+        }
+    }
+
+    private fun show(id: Int) {
+        val tag = "tab-$id"
+        val manager = supportFragmentManager
+        val transaction = manager.beginTransaction()
+        manager.fragments.forEach { transaction.hide(it) }
+        val existing = manager.findFragmentByTag(tag)
+        if (existing != null) {
+            transaction.show(existing)
+        } else {
+            val fragment: Fragment = when (id) {
+                R.id.nav_attack -> AttackFragment()
+                R.id.nav_emulate -> EmulateFragment()
+                R.id.nav_log -> LogFragment()
+                else -> ScanFragment()
+            }
+            transaction.add(R.id.fragmentContainer, fragment, tag)
+        }
+        transaction.commit()
+        binding.toolbar.setTitle(titleFor(id))
+    }
+
+    private fun titleFor(id: Int): Int = when (id) {
+        R.id.nav_attack -> R.string.tab_attack
+        R.id.nav_emulate -> R.string.tab_emulate
+        R.id.nav_log -> R.string.tab_log
+        else -> R.string.tab_scan
+    }
+}

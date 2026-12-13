@@ -1,0 +1,9 @@
+.gradle/
+.tooling/
+local.properties
+build/
+app/build/
+*.iml
+.idea/
+.dsh/
+.test
