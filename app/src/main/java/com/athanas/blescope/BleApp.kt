@@ -3,6 +3,7 @@ package com.athanas.blescope
 import android.app.Application
 import android.os.Build
 import com.athanas.blescope.ble.ProfileStore
+import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.log.FileLogSink
 
@@ -12,6 +13,7 @@ class BleApp : Application() {
         super.onCreate()
         val sink = FileLogSink(this)
         EventLog.attachSink(sink)
+        Knowledge.init(this)
         ProfileStore.init(this)
 
         EventLog.info(

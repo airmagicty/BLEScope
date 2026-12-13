@@ -74,15 +74,17 @@
 
             <Button
                 android:id="@+id/spamStart"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:text="Старт спама" />
 
             <Button
                 android:id="@+id/spamStop"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:enabled="false"
                 android:text="Стоп" />
         </LinearLayout>
@@ -114,29 +116,30 @@
             android:text="Профиль не выбран"
             android:textSize="12sp" />
 
+        <Button
+            android:id="@+id/clonePick"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Выбрать профиль" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/clonePick"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Выбрать профиль" />
-
-            <Button
                 android:id="@+id/cloneStart"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:text="Запустить клон" />
 
             <Button
                 android:id="@+id/cloneStop"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:enabled="false"
                 android:text="Стоп" />
         </LinearLayout>

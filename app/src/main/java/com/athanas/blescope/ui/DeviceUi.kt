@@ -11,7 +11,9 @@ class DeviceUi(
     var lastSeen: Long,
     var count: Int,
     var raw: ByteArray?,
-    var entries: List<AdParser.Entry>
+    var entries: List<AdParser.Entry>,
+    var distance: Double = 0.0,
+    var trend: Double = 0.0
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"
@@ -47,7 +49,7 @@ class DeviceUi(
             val systemName = runCatching { result.device.name }.getOrNull()
             return DeviceUi(
                 address = result.device.address,
-                name = advertised ?: systemName,
+                name = clean(advertised ?: systemName),
                 rssi = result.rssi,
                 lastSeen = System.currentTimeMillis(),
                 count = 1,
@@ -55,5 +57,8 @@ class DeviceUi(
                 entries = entries
             )
         }
+
+        private fun clean(raw: String?): String? =
+            raw?.replace(Regex("[\\u0000-\\u001F\\u007F]"), "")?.trim()?.takeIf { it.isNotEmpty() }
     }
 }

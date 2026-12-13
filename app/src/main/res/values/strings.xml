@@ -4,6 +4,7 @@
     <string name="device_title">Устройство</string>
 
     <string name="tab_scan">Сканер</string>
+    <string name="tab_radar">Радар</string>
     <string name="tab_attack">Атака</string>
     <string name="tab_emulate">Эмуляция</string>
     <string name="tab_log">Журнал</string>

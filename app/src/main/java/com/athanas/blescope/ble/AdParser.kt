@@ -15,6 +15,8 @@ object AdParser {
         val decoded: String
     )
 
+    data class ServiceDataRecord(val uuid: String, val dataHex: String)
+
     private val SERVICE_NAMES = mapOf(
         0x1800 to "Generic Access",
         0x1801 to "Generic Attribute",
@@ -141,6 +143,43 @@ object AdParser {
         return result.distinct()
     }
 
+    /** Service Data (0x16/0x21) в виде, пригодном для клонирования. */
+    fun serviceData(entries: List<Entry>): List<ServiceDataRecord> {
+        val result = ArrayList<ServiceDataRecord>(4)
+        entries.forEach { entry ->
+            when (entry.type) {
+                0x16 -> if (entry.value.size >= 2) {
+                    val id = u16(entry.value, 0)
+                    result += ServiceDataRecord(
+                        String.format(Locale.US, "%04X", id),
+                        Hex.format(entry.value.copyOfRange(2, entry.value.size))
+                    )
+                }
+                0x21 -> if (entry.value.size >= 16) {
+                    result += ServiceDataRecord(
+                        uuid128(entry.value, 0),
+                        Hex.format(entry.value.copyOfRange(16, entry.value.size))
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    fun companyId(entries: List<Entry>): Int? =
+        entries.firstOrNull { it.type == 0xFF && it.value.size >= 2 }?.let { u16(it.value, 0) }
+
+    fun fastPairModel(entries: List<Entry>): Int? {
+        entries.forEach { entry ->
+            if (entry.type != 0x16 || entry.value.size < 5) return@forEach
+            if (u16(entry.value, 0) != 0xFE2C) return@forEach
+            return ((entry.value[2].toInt() and 0xFF) shl 16) or
+                ((entry.value[3].toInt() and 0xFF) shl 8) or
+                (entry.value[4].toInt() and 0xFF)
+        }
+        return null
+    }
+
     fun decode(type: Int, value: ByteArray): String {
         if (value.isEmpty()) return ""
         return when (type) {
@@ -148,7 +187,7 @@ object AdParser {
             0x02, 0x03 -> decodeUuids16(value)
             0x04, 0x05 -> decodeUuids32(value)
             0x06, 0x07 -> decodeUuids128(value)
-            0x08, 0x09 -> value.toString(Charsets.UTF_8).trimEnd('\u0000')
+            0x08, 0x09 -> decodeName(value)
             0x0A -> "${value[0].toInt()} dBm"
             0x0D -> String.format(Locale.US, "0x%04X", u16(value, 0))
             0x16 -> decodeServiceData16(value)
@@ -204,8 +243,27 @@ object AdParser {
         val id = u16(v, 0)
         val payload = v.copyOfRange(2, v.size)
         if (id == 0xFEAA) return eddystone(payload)
+        if (id == 0xFE2C) return fastPair(payload)
         val name = SERVICE_NAMES[id]?.let { " ($it)" }.orEmpty()
         return String.format(Locale.US, "0x%04X", id) + name + " → " + Hex.format(payload)
+    }
+
+    private fun decodeName(v: ByteArray): String =
+        v.toString(Charsets.UTF_8)
+            .trimEnd('\u0000')
+            .filter { it == '\t' || it >= ' ' }
+            .trim()
+
+    private fun fastPair(p: ByteArray): String {
+        if (p.size < 3) return "Fast Pair: " + Hex.format(p)
+        val model = ((p[0].toInt() and 0xFF) shl 16) or
+            ((p[1].toInt() and 0xFF) shl 8) or
+            (p[2].toInt() and 0xFF)
+        val name = Knowledge.fastPairName(model)
+        val tail = if (p.size > 3) " · " + Hex.format(p.copyOfRange(3, p.size)) else ""
+        val label = String.format(Locale.US, "Fast Pair 0x%06X", model) +
+            (name?.let { " ($it)" } ?: "")
+        return label + tail
     }
 
     private fun decodeServiceData32(v: ByteArray): String {
@@ -224,7 +282,8 @@ object AdParser {
         if (v.size < 2) return ""
         val companyId = u16(v, 0)
         val payload = v.copyOfRange(2, v.size)
-        val vendor = COMPANY_NAMES[companyId]
+        val vendor = Knowledge.company(companyId)
+            ?: COMPANY_NAMES[companyId]
             ?: String.format(Locale.US, "company 0x%04X", companyId)
         val extra = when (companyId) {
             0x004C -> apple(payload)

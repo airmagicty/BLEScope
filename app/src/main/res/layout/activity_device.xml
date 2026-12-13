@@ -35,6 +35,13 @@
             android:textSize="13sp" />
 
         <TextView
+            android:id="@+id/devKind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textStyle="italic" />
+
+        <TextView
             android:id="@+id/devStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -62,7 +69,23 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="Автопроверка"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/scriptsButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Сценарии"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/saveProfileButton"
@@ -72,7 +95,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="Сохранить профиль"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/cloneButton"
@@ -83,7 +106,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="Клон"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 

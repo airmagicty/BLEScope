@@ -81,4 +81,40 @@ class AdParserTest {
         val entries = AdParser.parse(byteArrayOf(0x03, 0x03, 0x0F, 0x18))
         assertEquals(listOf("180F"), AdParser.serviceUuids(entries))
     }
+
+    @Test
+    fun decodesFastPairServiceData() {
+        val payload = byteArrayOf(
+            0x00, 0x40, 0x88.toByte(), 0x20, 0x88.toByte(), 0x18, 0x11, 0xA9.toByte()
+        )
+        val raw = ByteArray(12)
+        raw[0] = 0x0B
+        raw[1] = 0x16
+        raw[2] = 0x2C
+        raw[3] = 0xFE.toByte()
+        payload.copyInto(raw, 4)
+        val entries = AdParser.parse(raw)
+        assertEquals(0x004088, AdParser.fastPairModel(entries))
+        val data = AdParser.serviceData(entries)
+        assertEquals(1, data.size)
+        assertEquals("FE2C", data[0].uuid)
+        assertEquals("00 40 88 20 88 18 11 A9", data[0].dataHex)
+        assertTrue(entries[0].decoded.contains("Fast Pair"))
+    }
+
+    @Test
+    fun extractsCompanyIdForProfile() {
+        val raw = byteArrayOf(0x06, 0xFF.toByte(), 0x2D, 0x01, 0x04, 0x00, 0x01)
+        assertEquals(0x012D, AdParser.companyId(AdParser.parse(raw)))
+    }
+
+    @Test
+    fun stripsControlCharactersFromName() {
+        val raw = byteArrayOf(
+            0x0B, 0x09, 'A'.code.toByte(), 0x00, 'B'.code.toByte(), 0x20, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00
+        )
+        val entries = AdParser.parse(raw)
+        assertEquals("AB", entries[0].decoded)
+    }
 }

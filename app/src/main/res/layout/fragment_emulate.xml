@@ -19,6 +19,13 @@
             android:text="@string/emulate_warning"
             android:textSize="12sp" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Manufacturer Data (company ID + данные, HEX)"
+            android:textSize="11sp" />
+
         <EditText
             android:id="@+id/emulateMfg"
             android:layout_width="match_parent"
@@ -29,6 +36,12 @@
             android:inputType="text"
             android:maxLines="2"
             android:fontFamily="monospace" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Service UUID (16 бит, например 180F, или 128 бит)"
+            android:textSize="11sp" />
 
         <EditText
             android:id="@+id/emulateService"

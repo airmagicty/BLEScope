@@ -5,6 +5,10 @@
         android:icon="@drawable/ic_scan"
         android:title="@string/tab_scan" />
     <item
+        android:id="@+id/nav_radar"
+        android:icon="@drawable/ic_radar"
+        android:title="@string/tab_radar" />
+    <item
         android:id="@+id/nav_attack"
         android:icon="@drawable/ic_attack"
         android:title="@string/tab_attack" />

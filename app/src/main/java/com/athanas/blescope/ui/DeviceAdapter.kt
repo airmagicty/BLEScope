@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.ble.Hex
+import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.databinding.ItemAdvLineBinding
 import com.athanas.blescope.databinding.ItemCharBinding
 import com.athanas.blescope.databinding.ItemFindingBinding
@@ -73,7 +74,12 @@ class DeviceAdapter(
     inner class ServiceVH(val binding: ItemServiceBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(row: DeviceRow.Service) {
             val service = row.service
-            binding.serviceUuid.text = BleUuids.short(service.uuid)
+            val name = Knowledge.serviceName(service.uuid)
+            binding.serviceUuid.text = if (name != null) {
+                "$name (${BleUuids.short(service.uuid)})"
+            } else {
+                BleUuids.short(service.uuid)
+            }
             val type = if (service.type == android.bluetooth.BluetoothGattService.SERVICE_TYPE_PRIMARY)
                 "primary" else "secondary"
             binding.serviceType.text = "$type · характеристик: ${service.characteristics.size}"
@@ -83,7 +89,7 @@ class DeviceAdapter(
     inner class CharVH(val binding: ItemCharBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(row: DeviceRow.Characteristic) {
             val ch = row.ch
-            binding.charUuid.text = BleUuids.short(ch.uuid)
+            binding.charUuid.text = Knowledge.characteristicLabel(ch.uuid)
             val props = properties(ch)
             binding.charProps.text = if (row.subscribed) "$props · подписка" else props
             binding.root.setOnClickListener { onCharacteristic(ch) }

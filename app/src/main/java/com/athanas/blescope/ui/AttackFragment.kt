@@ -32,6 +32,8 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
 
     private var spamJob: Job? = null
     private var cloneJob: Job? = null
+    private var spamIterations = 0
+    private var cloneActive = false
     private val selectedIds = linkedSetOf<String>()
     private var cloneId: String? = null
     private var pendingAction: (() -> Unit)? = null
@@ -194,12 +196,14 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
                         delay(250)
                     }
                     iterations++
+                    spamIterations = iterations
                     delay(dwell.toLong() + 80)
                     spamEngine.stopAll()
                 }
             } finally {
                 spamEngine.stopAll()
                 finishSpamUi(iterations)
+                EventLog.info("SPAM", "ротация остановлена", details = "итераций: $iterations")
             }
         }
     }
@@ -210,14 +214,14 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
             it.spamStop.isEnabled = false
             it.spamStatus.text = "Остановлено, итераций: $iterations"
         }
-        EventLog.info("SPAM", "ротация остановлена", details = "итераций: $iterations")
     }
 
     private fun stopSpam() {
+        val wasActive = spamJob?.isActive == true
         spamJob?.cancel()
         spamJob = null
         spamEngine.stopAll()
-        finishSpamUi(0)
+        if (!wasActive) finishSpamUi(spamIterations)
     }
 
     private fun startClone() {
@@ -234,6 +238,7 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
             if (result.ok) {
                 binding.cloneStatus.text = "активен: ${profile.name}"
                 binding.cloneStop.isEnabled = true
+                cloneActive = true
             } else {
                 binding.cloneStatus.text = result.message
                 binding.cloneStart.isEnabled = true
@@ -243,15 +248,17 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
     }
 
     private fun stopClone() {
+        val wasActive = cloneActive
         cloneJob?.cancel()
         cloneJob = null
         cloneEngine.stopAll()
+        cloneActive = false
         _binding?.let {
             it.cloneStart.isEnabled = true
             it.cloneStop.isEnabled = false
             it.cloneStatus.text = "Клон не запущен"
         }
-        EventLog.info("CLONE", "клон остановлен")
+        if (wasActive) EventLog.info("CLONE", "клон остановлен")
     }
 
     private fun toast(text: String) {
@@ -265,6 +272,8 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
         cloneJob = null
         spamEngine.stopAll()
         cloneEngine.stopAll()
+        if (cloneActive) EventLog.info("CLONE", "клон остановлен (экран закрыт)")
+        cloneActive = false
         _binding = null
         super.onDestroyView()
     }

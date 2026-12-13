@@ -72,6 +72,14 @@ object ProfileStore {
             val uuids = JSONArray()
             profile.serviceUuids.forEach { uuids.put(it) }
             objectJson.put("uuids", uuids)
+            val serviceData = JSONArray()
+            profile.serviceData.forEach { record ->
+                val item = JSONObject()
+                item.put("u", record.uuid)
+                item.put("d", record.dataHex)
+                serviceData.put(item)
+            }
+            objectJson.put("sd", serviceData)
             array.put(objectJson)
         }
         return array.toString()
@@ -88,13 +96,29 @@ object ProfileStore {
                 if (uuids != null) {
                     for (i in 0 until uuids.length()) list += uuids.optString(i)
                 }
+                val serviceDataJson = objectJson.optJSONArray("sd")
+                val serviceData = ArrayList<com.athanas.blescope.ble.AdParser.ServiceDataRecord>()
+                if (serviceDataJson != null) {
+                    for (i in 0 until serviceDataJson.length()) {
+                        val item = serviceDataJson.optJSONObject(i) ?: continue
+                        val uuid = item.optString("u")
+                        val data = item.optString("d")
+                        if (uuid.isNotBlank() && data.isNotBlank()) {
+                            serviceData += com.athanas.blescope.ble.AdParser.ServiceDataRecord(uuid, data)
+                        }
+                    }
+                }
                 AdProfile(
                     id = objectJson.optString("id"),
-                    name = objectJson.optString("name"),
+                    name = objectJson.optString("name")
+                        .replace(Regex("[\\u0000-\\u001F\\u007F]"), "")
+                        .trim()
+                        .ifBlank { "профиль" },
                     manufacturerHex = if (objectJson.isNull("mfg")) null else objectJson.optString("mfg"),
                     serviceUuids = list,
                     connectable = objectJson.optBoolean("connectable", false),
-                    source = if (objectJson.isNull("source")) null else objectJson.optString("source")
+                    source = if (objectJson.isNull("source")) null else objectJson.optString("source"),
+                    serviceData = serviceData
                 )
             }.filter { it.id.isNotBlank() && it.isValid() }
         }.getOrElse {

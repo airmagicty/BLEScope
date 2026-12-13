@@ -10,10 +10,9 @@ import java.util.Locale
 /**
  * Автопроверка подключённого устройства по GATT.
  *
- * Идея: исследователь уже подключился без сопряжения (bond state = none),
- * поэтому любая успешная операция означает, что данные/управление доступны
- * без аутентификации. Проверки не разрушающие: только чтение и подписка,
- * запись не выполняется.
+ * Исследователь уже подключился без сопряжения, поэтому успешные операции
+ * означают доступ без аутентификации. Проверки не разрушающие: чтение,
+ * подписка и перечисление; запись выполняется только отдельными сценариями.
  */
 class VulnScanner(
     private val client: GattClient,
@@ -33,37 +32,40 @@ class VulnScanner(
         val bondedAtStart = device.bondState == BluetoothDevice.BOND_BONDED
         var readable = 0
         var readableOk = 0
+        var vendorReadableOk = 0
         var notifyOk = 0
+        var writable = 0
         val sensitive = ArrayList<String>(5)
 
         findings += Finding(
             Severity.INFO,
-            "Сопряжение",
-            if (bondedAtStart) "устройство сопряжено — проверка идёт в доверенном режиме"
-            else "устройство не сопряжено: успешные операции = доступ без аутентификации"
+            "Режим проверки",
+            if (bondedAtStart) "устройство сопряжено — доверенный режим"
+            else "без сопряжения: всё, что отвечает, доступно без аутентификации"
         )
 
         services.forEach { service ->
-            val known = knownService(service.uuid)
-            if (known != null) findings += known
+            knownService(service.uuid)?.let { findings += it }
         }
 
         for (service in services) {
-            onProgress("Проверка ${BleUuids.short(service.uuid)}")
+            onProgress("Проверка ${Knowledge.serviceName(service.uuid) ?: BleUuids.short(service.uuid)}")
             for (ch in service.characteristics) {
                 val properties = ch.properties
-                if (properties and BluetoothGattCharacteristic.PROPERTY_READ != 0 && readable < 60) {
+                val standard = Knowledge.isStandardCharacteristic(ch.uuid)
+                if (properties and BluetoothGattCharacteristic.PROPERTY_READ != 0 && readable < 80) {
                     readable++
                     val result = client.read(ch)
                     if (result.ok) {
                         readableOk++
+                        if (!standard) vendorReadableOk++
                         val value = result.value ?: ByteArray(0)
                         EventLog.debug(
                             "VULN",
-                            "READ ${BleUuids.short(ch.uuid)}",
+                            "READ ${Knowledge.characteristicLabel(ch.uuid)}",
                             details = Hex.format(value)
                         )
-                        analyze(ch, value)?.let { findings += it }
+                        analyze(ch, value, standard)?.let { findings += it }
                     }
                 }
                 if (properties and
@@ -75,14 +77,18 @@ class VulnScanner(
                         client.setNotifications(ch, false)
                     }
                 }
+                if (properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                        BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
+                    writable++
+                }
             }
         }
 
         if (readable > 0) {
             findings += Finding(
-                if (readableOk == readable && readable > 0) Severity.HIGH else Severity.LOW,
-                "Доступность чтения",
-                "$readableOk из $readable характеристик читаются без сопряжения"
+                if (readableOk == readable) Severity.LOW else Severity.INFO,
+                "Чтение без сопряжения",
+                "$readableOk из $readable характеристик отвечают; из них вендорных: $vendorReadableOk"
             )
         }
         if (notifyOk > 0) {
@@ -92,9 +98,16 @@ class VulnScanner(
                 "подписка разрешена на $notifyOk характеристиках — возможна утечка телеметрии"
             )
         }
-        if (sensitive.isNotEmpty()) {
+        if (writable > 0) {
             findings += Finding(
                 Severity.MEDIUM,
+                "Записываемые характеристики: $writable",
+                "проверьте авторизацию записи сценарием «Звуковой алерт» или своим JSON"
+            )
+        }
+        if (sensitive.isNotEmpty()) {
+            findings += Finding(
+                Severity.HIGH,
                 "Похоже на чувствительные данные",
                 sensitive.joinToString("; ").take(300)
             )
@@ -106,41 +119,40 @@ class VulnScanner(
     private fun knownService(uuid: java.util.UUID): Finding? {
         val short = BleUuids.short(uuid)
         return when {
-            uuid == java.util.UUID.fromString("00001812-0000-1000-8000-00805f9b34fb") ->
-                Finding(Severity.MEDIUM, "HID over GATT", "устройство притворяется HID — возможно управление хостом")
-            uuid == java.util.UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e") ->
-                Finding(Severity.INFO, "Nordic UART", "последовательный порт поверх BLE (NUS) обнаружен")
             short == "0xFE59" || uuid.toString().startsWith("0000fe59") ->
-                Finding(Severity.HIGH, "DFU-сервис", "сервис обновления прошивки доступен")
+                Finding(Severity.HIGH, "DFU-сервис", "сервис обновления прошивки доступен — проверьте аутентификацию образа")
+            uuid == java.util.UUID.fromString("00001812-0000-1000-8000-00805f9b34fb") ->
+                Finding(Severity.MEDIUM, "HID over GATT", "устройство может управлять хостом как клавиатура/мышь")
+            uuid == java.util.UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e") ->
+                Finding(Severity.INFO, "Nordic UART", "последовательный порт поверх BLE (NUS)")
             else -> null
         }
     }
 
-    private fun analyze(ch: BluetoothGattCharacteristic, value: ByteArray): Finding? {
+    private fun analyze(
+        ch: BluetoothGattCharacteristic,
+        value: ByteArray,
+        standard: Boolean
+    ): Finding? {
         if (value.isEmpty()) return null
         val text = String(value, Charsets.UTF_8)
         val printable = text.count { it.isLetterOrDigit() || it in TEXT_PUNCTUATION }
         val ratio = printable.toDouble() / text.length
-        val uuid = BleUuids.short(ch.uuid)
-        when {
-            value.size >= 4 && ratio > 0.85 && (text.trim().startsWith("{") || text.trim().startsWith("[")) ->
-                return Finding(
-                    Severity.HIGH,
-                    "JSON/структура в $uuid",
-                    text.trim().take(120)
-                )
-            value.size >= 4 && ratio > 0.85 ->
-                return Finding(
-                    Severity.MEDIUM,
-                    "Текстовые данные в $uuid",
-                    text.trim().take(80)
-                )
-            Regex("[0-9a-fA-F]{16,}").containsMatchIn(Hex.compact(value)) ->
-                return Finding(
-                    Severity.LOW,
-                    "HEX-строка в $uuid",
-                    String.format(Locale.US, "%d байт", value.size)
-                )
+        val uuid = Knowledge.characteristicLabel(ch.uuid)
+        val trimmed = text.trim()
+        val structured = trimmed.startsWith("{") || trimmed.startsWith("[")
+        if (value.size >= 4 && ratio > 0.85 && structured) {
+            return Finding(Severity.HIGH, "JSON/структура в $uuid", trimmed.take(140))
+        }
+        if (!standard && value.size >= 4 && ratio > 0.85) {
+            return Finding(Severity.MEDIUM, "Текстовые данные в $uuid", trimmed.take(80))
+        }
+        if (!standard && Regex("[0-9a-fA-F]{20,}").containsMatchIn(Hex.compact(value))) {
+            return Finding(
+                Severity.LOW,
+                "Длинная HEX-строка в $uuid",
+                String.format(Locale.US, "%d байт", value.size)
+            )
         }
         return null
     }

@@ -7,8 +7,11 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
+import android.text.InputType
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -23,12 +26,17 @@ import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.ble.CloneServer
 import com.athanas.blescope.ble.GattClient
 import com.athanas.blescope.ble.Hex
+import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.ble.ProfileStore
+import com.athanas.blescope.ble.Script
+import com.athanas.blescope.ble.ScriptRunner
+import com.athanas.blescope.ble.Scripts
 import com.athanas.blescope.ble.VulnScanner
 import com.athanas.blescope.databinding.ActivityDeviceBinding
 import com.athanas.blescope.databinding.DialogWriteBinding
 import com.athanas.blescope.log.EventLog
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class DeviceActivity : AppCompatActivity() {
@@ -37,6 +45,8 @@ class DeviceActivity : AppCompatActivity() {
         const val EXTRA_ADDRESS = "extra_address"
         const val EXTRA_NAME = "extra_name"
         const val EXTRA_RAW = "extra_raw"
+        private const val DEFAULT_SCRIPT =
+            "[{\"op\":\"read\",\"uuid\":\"2A19\"},{\"op\":\"delay\",\"ms\":1000},{\"op\":\"read_all\"}]"
     }
 
     private lateinit var binding: ActivityDeviceBinding
@@ -51,6 +61,7 @@ class DeviceActivity : AppCompatActivity() {
     private var entries: List<AdParser.Entry> = emptyList()
     private val findings = ArrayList<VulnScanner.Finding>()
     private var vulnJob: Job? = null
+    private var scriptJob: Job? = null
     private var cloneServer: CloneServer? = null
     private var deviceName: String? = null
 
@@ -85,12 +96,18 @@ class DeviceActivity : AppCompatActivity() {
         }
         device = remote
 
-        deviceName = intent.getStringExtra(EXTRA_NAME)
+        deviceName = cleanName(intent.getStringExtra(EXTRA_NAME))
         raw = intent.getStringExtra(EXTRA_RAW)?.let { Hex.parse(it) }
         entries = AdParser.parse(raw)
 
         binding.devName.text = deviceName?.takeIf { it.isNotBlank() } ?: "(без имени)"
         binding.devAddress.text = address
+        binding.devKind.text = Knowledge.identify(
+            deviceName,
+            AdParser.companyId(entries),
+            AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) },
+            AdParser.fastPairModel(entries)
+        )
         binding.devStatus.text = "Не подключено"
 
         binding.contentList.layoutManager = LinearLayoutManager(this)
@@ -99,6 +116,7 @@ class DeviceActivity : AppCompatActivity() {
 
         binding.connectButton.setOnClickListener { requestToggle() }
         binding.autoScanButton.setOnClickListener { startVulnScan() }
+        binding.scriptsButton.setOnClickListener { showScripts() }
         binding.saveProfileButton.setOnClickListener { saveProfile() }
         binding.cloneButton.setOnClickListener { toggleClone() }
 
@@ -186,14 +204,15 @@ class DeviceActivity : AppCompatActivity() {
         val uuids = AdParser.serviceUuids(entries)
         if (manufacturer == null && uuids.isEmpty()) return null
         val address = device.address
-        val name = deviceName?.takeIf { it.isNotBlank() } ?: address
+        val name = deviceName ?: address
         return AdProfile(
             id = ProfileStore.profileIdFor(address),
             name = name,
             manufacturerHex = manufacturer,
             serviceUuids = uuids,
             connectable = true,
-            source = address
+            source = address,
+            serviceData = AdParser.serviceData(entries)
         )
     }
 
@@ -294,6 +313,9 @@ class DeviceActivity : AppCompatActivity() {
                     details = result.joinToString("; ") { "${it.severity}/${it.title}" }
                 )
                 toast("Находок: ${result.size} — смотрите список и журнал")
+            } catch (e: CancellationException) {
+                EventLog.info("VULN", "автопроверка прервана")
+                throw e
             } catch (e: Exception) {
                 EventLog.error("VULN", "автопроверка упала", throwable = e)
                 binding.devStatus.text = "Ошибка автопроверки: ${e.message}"
@@ -348,8 +370,10 @@ class DeviceActivity : AppCompatActivity() {
         }
         if (actions.isEmpty()) actions += "Нет доступных операций" to {}
 
-        AlertDialog.Builder(this)
-            .setTitle(BleUuids.short(ch.uuid))
+        val builder = AlertDialog.Builder(this)
+            .setTitle(Knowledge.characteristicLabel(ch.uuid))
+        Knowledge.effect(ch.uuid)?.let { builder.setMessage(it) }
+        builder
             .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
                 actions[which].second()
             }
@@ -467,13 +491,89 @@ class DeviceActivity : AppCompatActivity() {
         binding.devStatus.text = "NOTIFY: $text"
     }
 
+    private fun showScripts() {
+        if (!connected) {
+            toast("Сначала подключитесь к устройству")
+            return
+        }
+        if (scriptJob?.isActive == true) {
+            scriptJob?.cancel()
+            scriptJob = null
+            binding.devStatus.text = "Сценарий остановлен"
+            return
+        }
+        val names = Scripts.builtIn.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Сценарии на устройстве")
+            .setItems(names) { _, which -> startScript(Scripts.builtIn[which]) }
+            .setNeutralButton("Свой JSON…") { _, _ -> showCustomScript() }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun showCustomScript() {
+        val input = EditText(this).apply {
+            hint = DEFAULT_SCRIPT
+            setText(prefs.getString("custom_script", DEFAULT_SCRIPT))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 5
+            maxLines = 12
+            typeface = Typeface.MONOSPACE
+            setPadding(24, 16, 24, 16)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Свой JSON-сценарий")
+            .setView(input)
+            .setPositiveButton("Запустить") { _, _ ->
+                val steps = Scripts.parse(input.text.toString())
+                if (steps == null) {
+                    toast("JSON не разобран: нужен массив шагов op/uuid/hex/ms")
+                } else {
+                    prefs.edit().putString("custom_script", input.text.toString()).apply()
+                    startScript(Script("custom", "Свой сценарий", "", steps))
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun startScript(script: Script) {
+        val gatt = client ?: return
+        scriptJob?.cancel()
+        binding.devStatus.text = "Сценарий: ${script.name}"
+        EventLog.info("SCRIPT", "старт: ${script.name}", details = "шагов: ${script.steps.size}")
+        scriptJob = lifecycleScope.launch {
+            try {
+                val result = ScriptRunner(gatt, services).run(script.steps) { line ->
+                    binding.devStatus.text = line
+                    EventLog.info("SCRIPT", line)
+                }
+                binding.devStatus.text = "Сценарий завершён: шагов ${result.executed}"
+                EventLog.info("SCRIPT", "завершён", details = "шагов: ${result.executed}")
+                toast("Сценарий завершён")
+            } catch (e: CancellationException) {
+                EventLog.info("SCRIPT", "сценарий остановлен")
+                throw e
+            } catch (e: Exception) {
+                EventLog.error("SCRIPT", "сбой сценария", throwable = e)
+                binding.devStatus.text = "Сбой сценария: ${e.message}"
+            }
+        }
+    }
+
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
+    private val prefs by lazy { getSharedPreferences("blescope_ui", MODE_PRIVATE) }
+
+    private fun cleanName(raw: String?): String? =
+        raw?.replace(Regex("[\\u0000-\\u001F\\u007F]"), "")?.trim()?.takeIf { it.isNotEmpty() }
+
     override fun onDestroy() {
         stopClone()
         vulnJob?.cancel()
+        scriptJob?.cancel()
         client?.let {
             it.onDisconnected = null
             it.close()

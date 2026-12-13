@@ -78,6 +78,15 @@ class AdvEngine(private val context: Context) {
     private fun buildData(profile: AdProfile): AdvertiseData {
         val builder = AdvertiseData.Builder().setIncludeDeviceName(false)
         profile.uuids().forEach { builder.addServiceUuid(ParcelUuid(it)) }
+        profile.serviceData.forEach { record ->
+            val uuid = BleUuids.parse(record.uuid) ?: return@forEach
+            val bytes = Hex.parse(record.dataHex) ?: return@forEach
+            try {
+                builder.addServiceData(ParcelUuid(uuid), bytes)
+            } catch (_: IllegalArgumentException) {
+                // слишком длинный service data — пропускаем
+            }
+        }
         profile.manufacturer?.let { bytes ->
             if (bytes.size < 3) throw IllegalArgumentException("Manufacturer Data короче 3 байт")
             val companyId = ((bytes[1].toInt() and 0xFF) shl 8) or (bytes[0].toInt() and 0xFF)
