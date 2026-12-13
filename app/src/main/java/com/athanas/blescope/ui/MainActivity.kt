@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.athanas.blescope.R
 import com.athanas.blescope.databinding.ActivityMainBinding
+import com.athanas.blescope.settings.Prefs
 
 class MainActivity : AppCompatActivity() {
 
@@ -31,6 +32,26 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.toolbar.setTitle(titleFor(binding.bottomNav.selectedItemId))
         }
+        maybeShowDisclaimer()
+    }
+
+    private fun maybeShowDisclaimer() {
+        if (Prefs.disclaimerAccepted) return
+        val padding = (16 * resources.displayMetrics.density).toInt()
+        val text = TextView(this).apply {
+            setText(R.string.disclaimer)
+            setPadding(padding, padding, padding, padding)
+            textSize = 14f
+            setLineSpacing(0f, 1.15f)
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        AlertDialog.Builder(this)
+            .setTitle("Перед началом")
+            .setView(scroll)
+            .setCancelable(false)
+            .setPositiveButton("Принимаю") { _, _ -> Prefs.disclaimerAccepted = true }
+            .setNegativeButton("Выйти") { _, _ -> finish() }
+            .show()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -76,11 +97,10 @@ class MainActivity : AppCompatActivity() {
             transaction.show(existing)
         } else {
             val fragment: Fragment = when (id) {
-                R.id.nav_radar -> RadarFragment()
                 R.id.nav_attack -> AttackFragment()
                 R.id.nav_emulate -> EmulateFragment()
                 R.id.nav_log -> LogFragment()
-                else -> ScanFragment()
+                else -> SearchFragment()
             }
             transaction.add(R.id.fragmentContainer, fragment, tag)
         }
@@ -89,7 +109,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun titleFor(id: Int): Int = when (id) {
-        R.id.nav_radar -> R.string.tab_radar
         R.id.nav_attack -> R.string.tab_attack
         R.id.nav_emulate -> R.string.tab_emulate
         R.id.nav_log -> R.string.tab_log

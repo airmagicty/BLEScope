@@ -40,11 +40,6 @@
             android:label="@string/device_title" />
 
         <activity
-            android:name=".ui.RadarMapActivity"
-            android:exported="false"
-            android:label="Карта сигналов" />
-
-        <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
             android:label="Настройки" />

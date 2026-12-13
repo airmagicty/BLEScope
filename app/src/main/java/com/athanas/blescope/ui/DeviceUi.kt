@@ -3,6 +3,7 @@ package com.athanas.blescope.ui
 import android.annotation.SuppressLint
 import android.bluetooth.le.ScanResult
 import com.athanas.blescope.ble.AdParser
+import com.athanas.blescope.ble.Knowledge
 
 class DeviceUi(
     val address: String,
@@ -17,6 +18,19 @@ class DeviceUi(
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"
+
+    val fastPairLabel: String?
+        get() = AdParser.fastPairModel(entries)?.let { Knowledge.fastPairName(it) }
+
+    val vendor: String?
+        get() {
+            val id = AdParser.companyId(entries) ?: return null
+            return Knowledge.vendorShort(id)
+        }
+
+    /** Подпись для карты: имя, иначе Fast Pair/вендор, иначе хвост адреса. */
+    val label: String
+        get() = name ?: fastPairLabel ?: vendor ?: "id ${address.takeLast(5)}"
 
     val summary: String
         get() {

@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PointF
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -37,6 +39,7 @@ class RadarView @JvmOverloads constructor(
     var maxRangeMeters: Double = 30.0
         private set
     var onRangeChanged: ((Double) -> Unit)? = null
+    var onBlipTap: ((String) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
 
@@ -69,6 +72,7 @@ class RadarView @JvmOverloads constructor(
 
     private var sweepAngle = 0f
     private var animating = false
+    private val hitPoints = ArrayList<Pair<String, PointF>>()
 
     private val sweepRunnable = object : Runnable {
         override fun run() {
@@ -101,6 +105,20 @@ class RadarView @JvmOverloads constructor(
                 onRangeChanged?.invoke(30.0)
                 invalidate()
                 return true
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                var best: String? = null
+                var bestDistance = 30f * density
+                hitPoints.forEach { (address, point) ->
+                    val distance = hypot(e.x - point.x, e.y - point.y)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        best = address
+                    }
+                }
+                best?.let { onBlipTap?.invoke(it) }
+                return best != null
             }
 
             override fun onDown(e: MotionEvent): Boolean = true
@@ -141,6 +159,7 @@ class RadarView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        hitPoints.clear()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
         val cx = width / 2f
@@ -197,6 +216,7 @@ class RadarView @JvmOverloads constructor(
             }
             blipPaint.color = color
             canvas.drawCircle(x, y, 6f * density, blipPaint)
+            hitPoints += blip.address to PointF(x, y)
 
             if (showLabels) {
                 val arrow = when {

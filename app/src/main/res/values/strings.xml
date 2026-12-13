@@ -2,9 +2,15 @@
 <resources>
     <string name="app_name">BLEScope</string>
     <string name="device_title">Устройство</string>
+    <string name="disclaimer">BLEScope — учебный и исследовательский инструмент для анализа BLE на собственных устройствах и стендах.
 
-    <string name="tab_scan">Сканер</string>
-    <string name="tab_radar">Радар</string>
+Приложение не предназначено для создания радиопомех, глушения и воздействия на чужие устройства. Использование вне лаборатории и без согласия владельца запрещено и может нарушать законодательство о связи и персональных данных.
+
+Автор не несёт ответственности за последствия применения. Продолжая, вы подтверждаете, что используете приложение осознанно и только в законных целях.
+
+Разработчик: airmagicty</string>
+
+    <string name="tab_scan">Поиск</string>
     <string name="tab_attack">Атака</string>
     <string name="tab_emulate">Эмуляция</string>
     <string name="tab_log">Журнал</string>

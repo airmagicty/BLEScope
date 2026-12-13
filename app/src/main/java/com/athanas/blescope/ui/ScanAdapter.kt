@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.athanas.blescope.R
+import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.databinding.ItemDeviceBinding
 import java.util.Locale
 
@@ -25,12 +26,16 @@ class ScanAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val device = items[position]
         val b = holder.binding
-        b.deviceName.text = device.displayName
+        b.deviceName.text = device.label
         b.deviceAddress.text = device.address
         b.deviceSummary.text = device.summary
         b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
         b.deviceRssi.setTextColor(rssiColor(b.root.context, device.rssi))
-        b.deviceSeen.text = seenText(device.lastSeen)
+        b.deviceSeen.text = if (device.distance > 0.0) {
+            Distance.label(device.distance)
+        } else {
+            seenText(device.lastSeen)
+        }
         b.root.setOnClickListener { onClick(device) }
     }
 

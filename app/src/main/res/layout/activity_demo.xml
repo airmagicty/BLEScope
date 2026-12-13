@@ -18,8 +18,35 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="12dp"
-        android:text="Безопасная симуляция: радио не используется. На экране идут те же события, что были бы в журнале при спаме, спуфинге и флуде, и как их распознаёт детектор."
+        android:text="Визуальная симуляция атаки: радио не используется, чужие устройства не затрагиваются. На экране — те же события, что были бы в журнале при спаме, спуфинге и флуде, и как их распознаёт детектор."
         android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
+
+        <EditText
+            android:id="@+id/demoSeconds"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="Длительность, с (1–60)"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:text="30"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/demoStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="готово"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <ScrollView
         android:layout_width="match_parent"

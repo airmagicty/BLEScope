@@ -21,7 +21,7 @@ object Prefs {
         set(value) = prefs.edit().putInt("theme", value).apply()
 
     var autoScan: Boolean
-        get() = prefs.getBoolean("auto_scan", true)
+        get() = prefs.getBoolean("auto_scan", false)
         set(value) = prefs.edit().putBoolean("auto_scan", value).apply()
 
     var namedOnlyDefault: Boolean
@@ -32,4 +32,17 @@ object Prefs {
     var txPower: Int
         get() = prefs.getInt("tx_power", -59)
         set(value) = prefs.edit().putInt("tx_power", value.coerceIn(-100, -20)).apply()
+
+    var disclaimerAccepted: Boolean
+        get() = prefs.getBoolean("disclaimer_accepted", false)
+        set(value) = prefs.edit().putBoolean("disclaimer_accepted", value).apply()
+
+    /** Разрешён ли экспериментальный экран демонстрации атаки. */
+    var aggressionUnlocked: Boolean
+        get() = prefs.getBoolean("aggression_unlocked", false)
+        set(value) = prefs.edit().putBoolean("aggression_unlocked", value).apply()
+
+    var demoSeconds: Int
+        get() = prefs.getInt("demo_seconds", 30)
+        set(value) = prefs.edit().putInt("demo_seconds", value.coerceIn(1, 60)).apply()
 }
