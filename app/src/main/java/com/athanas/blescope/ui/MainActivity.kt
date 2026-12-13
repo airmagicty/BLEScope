@@ -3,6 +3,7 @@ package com.athanas.blescope.ui
 import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
+import android.text.Html
 import android.view.Menu
 import android.view.MenuItem
 import androidx.appcompat.app.AlertDialog
@@ -38,6 +39,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_settings) {
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+            return true
+        }
         if (item.itemId == R.id.action_help) {
             showHelp()
             return true
@@ -48,9 +53,10 @@ class MainActivity : AppCompatActivity() {
     private fun showHelp() {
         val padding = (16 * resources.displayMetrics.density).toInt()
         val text = TextView(this).apply {
-            setText(R.string.help_text)
+            text = Html.fromHtml(getString(R.string.help_html), Html.FROM_HTML_MODE_COMPACT)
             setPadding(padding, padding, padding, padding)
             textSize = 14f
+            setLineSpacing(0f, 1.15f)
         }
         val scroll = ScrollView(this).apply { addView(text) }
         AlertDialog.Builder(this)

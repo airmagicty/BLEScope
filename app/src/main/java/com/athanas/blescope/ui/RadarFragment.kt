@@ -9,19 +9,27 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.athanas.blescope.R
+import com.athanas.blescope.ble.AttackClassifier
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
+import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.databinding.FragmentRadarBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.AppControl
+import com.athanas.blescope.settings.Prefs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.util.ArrayDeque
+import java.util.Locale
 
 class RadarFragment : Fragment(R.layout.fragment_radar) {
 
@@ -32,9 +40,13 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
     private val scanner by lazy { BleScanner(requireContext()) }
     private val known = LinkedHashMap<String, DeviceUi>()
     private val newArrivals = ArrayDeque<Long>()
+    private val classifier = AttackClassifier()
     private var scanJob: Job? = null
     private var scanning = false
     private var lastSpamLogAt = 0L
+    private var calibratingAddress: String? = null
+    private var calibrationEndsAt = 0L
+    private val calibrationSamples = ArrayList<Int>()
 
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -48,13 +60,22 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
         binding.radarList.layoutManager = LinearLayoutManager(requireContext())
         binding.radarList.adapter = adapter
         binding.radarView.showLabels = false
+        binding.radarNamed.isChecked = Prefs.namedOnlyDefault
+        binding.radarRange.text = "30 м"
 
+        binding.radarView.onRangeChanged = { range ->
+            binding.radarRange.text = String.format(Locale.US, "%.0f м", range)
+        }
         binding.radarStart.setOnClickListener { requestStart() }
         binding.radarStop.setOnClickListener { stopScan() }
         binding.radarMap.setOnClickListener {
             startActivity(Intent(requireContext(), RadarMapActivity::class.java))
         }
+        binding.radarCalibrate.setOnClickListener { startCalibration() }
+        binding.radarFilter.doOnTextChanged { _, _, _, _ -> updateUi() }
+        binding.radarNamed.setOnCheckedChangeListener { _, _ -> updateUi() }
 
+        AppControl.register("radar") { stopScan() }
         requestStart()
     }
 
@@ -78,6 +99,12 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
 
     private fun startScan() {
         if (scanJob?.isActive == true) return
+        known.clear()
+        newArrivals.clear()
+        classifier.reset()
+        adapter.submit(emptyList())
+        binding.radarView.submit(emptyList())
+        binding.radarAlert.text = ""
         scanning = true
         setScanningUi(true)
         binding.radarView.startSweep()
@@ -125,22 +152,45 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
         } else {
             existing.mergeFrom(fresh)
         }
-        val instant = Distance.meters(target.rssi)
+        val instant = Distance.meters(target.rssi, Prefs.txPower)
         target.distance = if (target.distance <= 0.0) instant else target.distance * 0.7 + instant * 0.3
         target.trend = instant - target.distance
+
+        handleCalibration(address, target.rssi, System.currentTimeMillis())
+        classifier.onObservation(address, signature(target), System.currentTimeMillis())
+            .forEach { alert ->
+                binding.radarAlert.text = "⚠ ${alert.type}: ${alert.detail}"
+                EventLog.warn("DETECT", "${alert.type}: ${alert.detail}")
+            }
         updateUi()
     }
 
+    private fun signature(device: DeviceUi): String {
+        val mfg = device.entries.firstOrNull { it.type == 0xFF }?.let { Hex.compact(it.value) }.orEmpty()
+        val uuids = device.entries.filter { it.type in 0x02..0x07 }
+            .joinToString(",") { Hex.compact(it.value) }
+        val serviceData = device.entries.firstOrNull { it.type == 0x16 }
+            ?.let { Hex.compact(it.value) }.orEmpty()
+        val joined = "$mfg|$uuids|$serviceData"
+        return if (joined == "||") "none" else joined
+    }
+
     private fun updateUi() {
-        val list = known.values.sortedBy { it.distance }
-        adapter.submit(list)
+        val visible = known.values.filter { matches(it) }.sortedBy { it.distance }
+        adapter.submit(visible)
         binding.radarView.submit(
-            list.map {
-                RadarView.Blip(it.address, it.displayName, it.distance, it.trend)
-            }
+            visible.map { RadarView.Blip(it.address, it.displayName, it.distance, it.trend) }
         )
-        binding.radarStatus.text = "Устройств: ${list.size} · дальность оценена по RSSI"
+        binding.radarStatus.text = "Показано: ${visible.size} из ${known.size} · дальность по RSSI"
         detectSpam()
+    }
+
+    private fun matches(device: DeviceUi): Boolean {
+        if (binding.radarNamed.isChecked && device.name.isNullOrBlank()) return false
+        val query = binding.radarFilter.text?.toString()?.trim().orEmpty()
+        if (query.isEmpty()) return true
+        return device.name?.contains(query, ignoreCase = true) == true ||
+            device.address.contains(query, ignoreCase = true)
     }
 
     private fun detectSpam() {
@@ -148,18 +198,64 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
         while (newArrivals.isNotEmpty() && now - newArrivals.first() > 60_000) {
             newArrivals.removeFirst()
         }
-        binding.radarAlert.text = if (newArrivals.size >= 20) {
-            "⚠ За минуту появилось ${newArrivals.size} новых адресов — похоже на BLE-спам/ротацию."
-        } else {
-            ""
+        if (newArrivals.size >= 20) {
+            binding.radarAlert.text =
+                "⚠ За минуту появилось ${newArrivals.size} новых адресов — похоже на BLE-спам."
+            if (now - lastSpamLogAt > 60_000) {
+                lastSpamLogAt = now
+                EventLog.warn("RADAR", "возможен BLE-спам: ${newArrivals.size} новых адресов за минуту")
+            }
         }
-        if (newArrivals.size >= 20 && now - lastSpamLogAt > 60_000) {
-            lastSpamLogAt = now
-            EventLog.warn(
-                "RADAR",
-                "возможен BLE-спам: ${newArrivals.size} новых адресов за минуту"
-            )
+    }
+
+    private fun startCalibration() {
+        val list = known.values.sortedBy { it.distance }
+        if (list.isEmpty()) {
+            toast("Сначала включите сканирование и дождитесь устройств")
+            return
         }
+        val names = list.map { "${it.displayName} · ${it.address}" }.toTypedArray()
+        AlertDialog.Builder(requireContext())
+            .setTitle("Калибровка: телефон в 1 метре от устройства")
+            .setItems(names) { _, which ->
+                calibratingAddress = list[which].address
+                calibrationSamples.clear()
+                calibrationEndsAt = System.currentTimeMillis() + 10_000
+                binding.radarStatus.text = "Калибровка: держите 1 м, 10 секунд…"
+                viewLifecycleOwner.lifecycleScope.launch {
+                    delay(10_000)
+                    if (calibratingAddress != null) finishCalibration()
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun handleCalibration(address: String, rssi: Int, now: Long) {
+        if (address != calibratingAddress) return
+        if (now >= calibrationEndsAt) {
+            finishCalibration()
+            return
+        }
+        calibrationSamples += rssi
+    }
+
+    private fun finishCalibration() {
+        val samples = calibrationSamples.sorted()
+        calibratingAddress = null
+        if (samples.isEmpty()) {
+            binding.radarStatus.text = "Калибровка не удалась: нет пакетов"
+            return
+        }
+        val median = samples[samples.size / 2]
+        Prefs.txPower = median
+        EventLog.info(
+            "RADAR",
+            "калибровка txPower: ${median} dBm",
+            details = "выборка: ${samples.size} пакетов"
+        )
+        binding.radarStatus.text = "Калибровка: опорный уровень ${median} dBm"
+        toast("Сохранено: ${median} dBm на 1 м")
     }
 
     private fun toast(text: String) {
@@ -167,6 +263,7 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
     }
 
     override fun onDestroyView() {
+        AppControl.unregister("radar")
         stopScan()
         _binding = null
         super.onDestroyView()

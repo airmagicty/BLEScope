@@ -17,6 +17,7 @@ import com.athanas.blescope.ble.NusServer
 import com.athanas.blescope.ble.Peripheral
 import com.athanas.blescope.databinding.FragmentEmulateBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.AppControl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,6 +51,10 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
         binding.nusStart.setOnClickListener { withPermissions { startNus() } }
         binding.nusStop.setOnClickListener { stopNus() }
         binding.nusSend.setOnClickListener { sendNus() }
+        AppControl.register("emulate") {
+            peripheral.stop()
+            nus.stop()
+        }
 
         peripheral.onState = { state ->
             view.post {
@@ -162,6 +167,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
     }
 
     override fun onDestroyView() {
+        AppControl.unregister("emulate")
         advStopJob?.cancel()
         advStopJob = null
         peripheral.stop()

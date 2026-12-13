@@ -45,6 +45,16 @@
             android:label="Карта сигналов" />
 
         <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:label="Настройки" />
+
+        <activity
+            android:name=".ui.DemoActivity"
+            android:exported="false"
+            android:label="Демо" />
+
+        <activity
             android:name=".ui.MainActivity"
             android:exported="true">
             <intent-filter>

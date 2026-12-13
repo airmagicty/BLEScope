@@ -11,6 +11,54 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <EditText
+            android:id="@+id/radarFilter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="Фильтр по имени/адресу"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:textSize="13sp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/radarNamed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="С именем"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/radarCalibrate"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Калибровка" />
+
+        <TextView
+            android:id="@+id/radarRange"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="30 м"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
         <Button
             android:id="@+id/radarStart"
             android:layout_width="0dp"
@@ -47,6 +95,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Дальность — оценка по RSSI (±50%), угол условный."
+        android:textSize="11sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Щипок — масштаб (5–100 м), двойной тап — сброс на 30 м. «Калибровка»: поставьте телефон в 1 м от маяка и не двигайте 10 секунд."
         android:textSize="11sp" />
 
     <TextView

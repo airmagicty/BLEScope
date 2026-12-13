@@ -3,20 +3,30 @@ package com.athanas.blescope.ui
 import android.Manifest
 import android.bluetooth.le.ScanResult
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.databinding.ActivityRadarMapBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.Prefs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class RadarMapActivity : AppCompatActivity() {
 
@@ -40,6 +50,7 @@ class RadarMapActivity : AppCompatActivity() {
 
         binding.mapStart.setOnClickListener { requestStart() }
         binding.mapStop.setOnClickListener { stopScan() }
+        binding.mapExport.setOnClickListener { exportPng() }
     }
 
     private fun requestStart() {
@@ -60,6 +71,8 @@ class RadarMapActivity : AppCompatActivity() {
 
     private fun startScan() {
         if (scanJob?.isActive == true) return
+        known.clear()
+        binding.mapView.submit(emptyList())
         binding.mapStart.isEnabled = false
         binding.mapStop.isEnabled = true
         binding.mapView.startSweep()
@@ -98,7 +111,7 @@ class RadarMapActivity : AppCompatActivity() {
         } else {
             existing.mergeFrom(fresh)
         }
-        val instant = Distance.meters(target.rssi)
+        val instant = Distance.meters(target.rssi, Prefs.txPower)
         target.distance = if (target.distance <= 0.0) instant else target.distance * 0.7 + instant * 0.3
         target.trend = instant - target.distance
 
@@ -112,6 +125,35 @@ class RadarMapActivity : AppCompatActivity() {
 
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun exportPng() {
+        val view = binding.mapView
+        if (view.width <= 0 || view.height <= 0) {
+            toast("Карта ещё не готова")
+            return
+        }
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val dir = getExternalFilesDir("exports") ?: cacheDir
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val file = File(dir, "radar-map-$stamp.png")
+        try {
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (e: Exception) {
+            EventLog.error("RADAR", "не удалось сохранить PNG", throwable = e)
+            toast("Ошибка сохранения: ${e.message}")
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, packageName + ".fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Экспорт карты"))
+        EventLog.info("RADAR", "карта сохранена: ${file.name}")
     }
 
     override fun onDestroy() {

@@ -23,6 +23,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:text="Что здесь происходит: телефон становится BLE-периферией и транслирует выбранный рекламный пакет.\n\n1. Manufacturer Data — HEX-строка: первые 2 байта company ID (например, 4C 00 = Apple), дальше данные.\n2. Service UUID — необязательно: 16 бит (180F) или 128 бит.\n3. «Запустить рекламу» — пакет идёт 30 секунд и гаснет сам; «Остановить» — сразу.\n\nОграничения: Android не даёт подменить Local Name (в пакете будет имя вашего адаптера), максимум 31 байт. Ниже — отдельный GATT-сервер NUS для проверки собственных клиентов."
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="Manufacturer Data (company ID + данные, HEX)"
             android:textSize="11sp" />
 

@@ -35,6 +35,7 @@ import com.athanas.blescope.ble.VulnScanner
 import com.athanas.blescope.databinding.ActivityDeviceBinding
 import com.athanas.blescope.databinding.DialogWriteBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.AppControl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -119,6 +120,12 @@ class DeviceActivity : AppCompatActivity() {
         binding.scriptsButton.setOnClickListener { showScripts() }
         binding.saveProfileButton.setOnClickListener { saveProfile() }
         binding.cloneButton.setOnClickListener { toggleClone() }
+        AppControl.register("device") {
+            scriptJob?.cancel()
+            scriptJob = null
+            stopClone()
+            disconnect()
+        }
 
         EventLog.info("DEVICE", "открыто $address ${deviceName.orEmpty()}")
     }
@@ -541,6 +548,7 @@ class DeviceActivity : AppCompatActivity() {
         val gatt = client ?: return
         scriptJob?.cancel()
         binding.devStatus.text = "Сценарий: ${script.name}"
+        binding.scriptsButton.text = "Остановить"
         EventLog.info("SCRIPT", "старт: ${script.name}", details = "шагов: ${script.steps.size}")
         scriptJob = lifecycleScope.launch {
             try {
@@ -551,14 +559,27 @@ class DeviceActivity : AppCompatActivity() {
                 binding.devStatus.text = "Сценарий завершён: шагов ${result.executed}"
                 EventLog.info("SCRIPT", "завершён", details = "шагов: ${result.executed}")
                 toast("Сценарий завершён")
+                showScriptResult("Сценарий завершён", "Выполнено шагов: ${result.executed}\nПодробности — в журнале (SCRIPT).")
             } catch (e: CancellationException) {
                 EventLog.info("SCRIPT", "сценарий остановлен")
                 throw e
             } catch (e: Exception) {
                 EventLog.error("SCRIPT", "сбой сценария", throwable = e)
                 binding.devStatus.text = "Сбой сценария: ${e.message}"
+                showScriptResult("Сценарий прерван", e.message ?: "Неизвестная ошибка")
+            } finally {
+                binding.scriptsButton.text = "Сценарии"
             }
         }
+    }
+
+    private fun showScriptResult(title: String, message: String) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("ОК", null)
+            .show()
     }
 
     private fun toast(text: String) {
@@ -571,6 +592,7 @@ class DeviceActivity : AppCompatActivity() {
         raw?.replace(Regex("[\\u0000-\\u001F\\u007F]"), "")?.trim()?.takeIf { it.isNotEmpty() }
 
     override fun onDestroy() {
+        AppControl.unregister("device")
         stopClone()
         vulnJob?.cancel()
         scriptJob?.cancel()

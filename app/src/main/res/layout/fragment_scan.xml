@@ -89,7 +89,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="@string/scan_hint"
+        android:text="Нажмите на устройство — разбор пакета и GATT. «Только с именем» включён по умолчанию и настраивается в Настройках."
         android:textSize="11sp" />
 
 </LinearLayout>

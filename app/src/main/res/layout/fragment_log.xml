@@ -52,7 +52,7 @@
             android:layout_gravity="center"
             android:gravity="center"
             android:padding="24dp"
-            android:text="@string/log_empty"
+            android:text="Журнал пуст. Здесь будут операции, ошибки и стектрейсы; экспорт — TXT или JSONL."
             android:textSize="13sp" />
     </FrameLayout>
 

@@ -18,6 +18,8 @@ import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.databinding.FragmentScanBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.AppControl
+import com.athanas.blescope.settings.Prefs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -50,6 +52,7 @@ class ScanFragment : Fragment(R.layout.fragment_scan) {
 
         binding.deviceList.layoutManager = LinearLayoutManager(requireContext())
         binding.deviceList.adapter = adapter
+        binding.namedOnly.isChecked = Prefs.namedOnlyDefault
 
         binding.rssiSeek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
@@ -63,13 +66,21 @@ class ScanFragment : Fragment(R.layout.fragment_scan) {
         binding.rssiValue.text = "${minRssi()} dBm"
 
         binding.filterName.doOnTextChanged { _, _, _, _ -> rebuild() }
-        binding.namedOnly.setOnCheckedChangeListener { _, _ -> rebuild() }
+        binding.namedOnly.setOnCheckedChangeListener { _, checked ->
+            Prefs.namedOnlyDefault = checked
+            rebuild()
+        }
 
         binding.scanButton.setOnClickListener {
             if (scanning) stopScan() else requestStart()
         }
 
-        if (savedInstanceState == null) requestStart()
+        AppControl.register("scan") { stopScan() }
+        if (savedInstanceState == null && Prefs.autoScan) {
+            requestStart()
+        } else {
+            binding.scanState.text = "Готово к сканированию — нажмите «Старт»"
+        }
     }
 
     private fun minRssi(): Int = -100 + binding.rssiSeek.progress
@@ -102,6 +113,8 @@ class ScanFragment : Fragment(R.layout.fragment_scan) {
 
     private fun startScan() {
         if (scanJob?.isActive == true) return
+        known.clear()
+        adapter.clear()
         scanning = true
         binding.scanButton.text = getString(R.string.scan_stop)
         binding.scanState.text = "Сканирование…"
@@ -179,6 +192,7 @@ class ScanFragment : Fragment(R.layout.fragment_scan) {
     }
 
     override fun onDestroyView() {
+        AppControl.unregister("scan")
         scanJob?.cancel()
         scanJob = null
         _binding = null

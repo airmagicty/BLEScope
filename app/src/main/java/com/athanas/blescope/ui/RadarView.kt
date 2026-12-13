@@ -5,6 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.cos
 import kotlin.math.min
@@ -14,6 +17,7 @@ import kotlin.math.sin
  * Полярная карта: кольца дальности и метки устройств.
  * Угол на устройство по одному приёмнику измерить нельзя, поэтому
  * азимут условный (стабильный для адреса), а расстояние — оценка по RSSI.
+ * Масштаб меняется щипком, двойной тап сбрасывает на 30 м.
  */
 class RadarView @JvmOverloads constructor(
     context: Context,
@@ -31,6 +35,8 @@ class RadarView @JvmOverloads constructor(
     private var blips: List<Blip> = emptyList()
     var showLabels: Boolean = true
     var maxRangeMeters: Double = 30.0
+        private set
+    var onRangeChanged: ((Double) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
 
@@ -56,9 +62,10 @@ class RadarView @JvmOverloads constructor(
         textSize = 11f * density
     }
     private val ringTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(110, 255, 255, 255)
+        color = Color.argb(120, 255, 255, 255)
         textSize = 9f * density
     }
+    private val bgPaint = Paint().apply { color = Color.rgb(13, 18, 20) }
 
     private var sweepAngle = 0f
     private var animating = false
@@ -70,6 +77,35 @@ class RadarView @JvmOverloads constructor(
             if (animating) postDelayed(this, 40)
         }
     }
+
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val next = (maxRangeMeters / detector.scaleFactor).coerceIn(5.0, 100.0)
+                if (next != maxRangeMeters) {
+                    maxRangeMeters = next
+                    onRangeChanged?.invoke(next)
+                    invalidate()
+                }
+                return true
+            }
+        }
+    )
+
+    private val tapDetector = GestureDetector(
+        context,
+        object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                maxRangeMeters = 30.0
+                onRangeChanged?.invoke(30.0)
+                invalidate()
+                return true
+            }
+
+            override fun onDown(e: MotionEvent): Boolean = true
+        }
+    )
 
     fun submit(newBlips: List<Blip>) {
         blips = newBlips
@@ -87,6 +123,17 @@ class RadarView @JvmOverloads constructor(
         removeCallbacks(sweepRunnable)
     }
 
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        scaleDetector.onTouchEvent(event)
+        tapDetector.onTouchEvent(event)
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onDetachedFromWindow() {
         stopSweep()
         super.onDetachedFromWindow()
@@ -94,21 +141,30 @@ class RadarView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+
         val cx = width / 2f
         val cy = height / 2f
         val radius = min(width, height) / 2f - 18f * density
         if (radius <= 0f) return
 
-        val rings = listOf(5.0, 10.0, 20.0, 30.0)
-        rings.forEach { meters ->
-            val r = (meters / maxRangeMeters).toFloat() * radius
+        val stepMeters = when {
+            maxRangeMeters <= 10.0 -> 2.0
+            maxRangeMeters <= 30.0 -> 5.0
+            maxRangeMeters <= 60.0 -> 10.0
+            else -> 20.0
+        }
+        var ring = stepMeters
+        while (ring <= maxRangeMeters + 0.01) {
+            val r = (ring / maxRangeMeters).toFloat() * radius
             canvas.drawCircle(cx, cy, r, ringPaint)
             canvas.drawText(
-                "${meters.toInt()} м",
-                cx + r - 16f * density,
+                "${ring.toInt()} м",
+                cx + r - 18f * density,
                 cy - 4f * density,
                 ringTextPaint
             )
+            ring += stepMeters
         }
         canvas.drawLine(cx - radius, cy, cx + radius, cy, axisPaint)
         canvas.drawLine(cx, cy - radius, cx, cy + radius, axisPaint)
@@ -124,7 +180,6 @@ class RadarView @JvmOverloads constructor(
         }
 
         canvas.drawCircle(cx, cy, 5f * density, centerPaint)
-        textPaint.color = Color.argb(220, 255, 255, 255)
         canvas.drawText("вы", cx + 8f * density, cy + 4f * density, textPaint)
 
         blips.forEach { blip ->
@@ -149,9 +204,15 @@ class RadarView @JvmOverloads constructor(
                     blip.trend > 0.4 -> " ↑"
                     else -> ""
                 }
-                val label = "${blip.label.take(14)}$arrow"
-                canvas.drawText(label, x + 9f * density, y + 4f * density, textPaint)
+                canvas.drawText("${blip.label.take(14)}$arrow", x + 9f * density, y + 4f * density, textPaint)
             }
         }
+
+        canvas.drawText(
+            "0–${maxRangeMeters.toInt()} м",
+            10f * density,
+            height - 8f * density,
+            ringTextPaint
+        )
     }
 }

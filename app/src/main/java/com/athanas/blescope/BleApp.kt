@@ -4,6 +4,8 @@ import android.app.Application
 import android.os.Build
 import com.athanas.blescope.ble.ProfileStore
 import com.athanas.blescope.ble.Knowledge
+import com.athanas.blescope.settings.Prefs
+import com.athanas.blescope.settings.ThemeManager
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.log.FileLogSink
 
@@ -11,6 +13,8 @@ class BleApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Prefs.init(this)
+        ThemeManager.apply()
         val sink = FileLogSink(this)
         EventLog.attachSink(sink)
         Knowledge.init(this)

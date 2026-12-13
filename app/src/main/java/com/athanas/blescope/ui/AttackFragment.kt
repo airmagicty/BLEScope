@@ -17,6 +17,7 @@ import com.athanas.blescope.ble.AdvEngine
 import com.athanas.blescope.ble.ProfileStore
 import com.athanas.blescope.databinding.FragmentAttackBinding
 import com.athanas.blescope.log.EventLog
+import com.athanas.blescope.settings.AppControl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -59,6 +60,10 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
         binding.cloneStart.setOnClickListener { withPermissions { startClone() } }
         binding.cloneStop.setOnClickListener { stopClone() }
         binding.profileDelete.setOnClickListener { pickForDelete() }
+        AppControl.register("attack") {
+            stopSpam()
+            stopClone()
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             ProfileStore.profiles.collect { list -> refreshProfiles(list) }
@@ -266,6 +271,7 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
     }
 
     override fun onDestroyView() {
+        AppControl.unregister("attack")
         spamJob?.cancel()
         cloneJob?.cancel()
         spamJob = null
