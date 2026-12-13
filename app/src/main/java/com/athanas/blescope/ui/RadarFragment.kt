@@ -17,6 +17,7 @@ import com.athanas.blescope.R
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.databinding.FragmentRadarBinding
+import com.athanas.blescope.log.EventLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
     private val newArrivals = ArrayDeque<Long>()
     private var scanJob: Job? = null
     private var scanning = false
+    private var lastSpamLogAt = 0L
 
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -79,6 +81,7 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
         scanning = true
         setScanningUi(true)
         binding.radarView.startSweep()
+        EventLog.info("RADAR", "старт сканирования радара")
         scanJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 scanner.scan()
@@ -98,6 +101,7 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
         scanJob?.cancel()
         scanJob = null
         scanning = false
+        EventLog.info("RADAR", "радар остановлен, устройств: ${known.size}")
         if (_binding != null) {
             setScanningUi(false)
             binding.radarView.stopSweep()
@@ -148,6 +152,13 @@ class RadarFragment : Fragment(R.layout.fragment_radar) {
             "⚠ За минуту появилось ${newArrivals.size} новых адресов — похоже на BLE-спам/ротацию."
         } else {
             ""
+        }
+        if (newArrivals.size >= 20 && now - lastSpamLogAt > 60_000) {
+            lastSpamLogAt = now
+            EventLog.warn(
+                "RADAR",
+                "возможен BLE-спам: ${newArrivals.size} новых адресов за минуту"
+            )
         }
     }
 

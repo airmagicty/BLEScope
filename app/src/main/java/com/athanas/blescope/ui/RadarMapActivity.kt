@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.databinding.ActivityRadarMapBinding
+import com.athanas.blescope.log.EventLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ class RadarMapActivity : AppCompatActivity() {
         binding.mapStop.isEnabled = true
         binding.mapView.startSweep()
         binding.mapStatus.text = "Сканирование…"
+        EventLog.info("RADAR", "открыта карта сигналов, сканирование")
         scanJob = lifecycleScope.launch {
             try {
                 scanner.scan()
@@ -83,6 +85,7 @@ class RadarMapActivity : AppCompatActivity() {
         binding.mapStart.isEnabled = true
         binding.mapStop.isEnabled = false
         binding.mapStatus.text = "Остановлено · устройств: ${known.size}"
+        EventLog.info("RADAR", "карта сигналов остановлена, устройств: ${known.size}")
     }
 
     private fun onResult(result: ScanResult) {
