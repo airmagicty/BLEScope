@@ -431,4 +431,14 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_clone_mode_snapshot">"Клон со снимком значений"</string>
     <string name="ui_clone_mode_relay">"Клон-релей (пересылать GATT)"</string>
     <string name="ui_clone_snapshot_reading">"Чтение значений для снимка…"</string>
+    <string name="ui_audit_snapshot">"Снимок и сравнение значений"</string>
+    <string name="ui_snapshot_reading">"Чтение снимка…"</string>
+    <string name="ui_snapshot_title">"Снимок значений"</string>
+    <string name="ui_snapshot_first">"Первый снимок сохранён: %1$d характеристик. Измените состояние устройства (громкость, ANC, переподключение) и повторите."</string>
+    <string name="ui_snapshot_same">"Изменений нет"</string>
+    <string name="ui_snapshot_changed">"Изменено характеристик: %1$d"</string>
+    <string name="ui_snapshot_changed_line">"%1$s: %2$s → %3$s; байты: %4$s"</string>
+    <string name="ui_snapshot_added">"%1$s: добавлено %2$s"</string>
+    <string name="ui_snapshot_removed">"%1$s: больше не читается"</string>
+    <string name="ui_snapshot_done">"Снимок: %1$d характеристик"</string>
 </resources>

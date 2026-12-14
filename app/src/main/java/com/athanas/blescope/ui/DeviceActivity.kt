@@ -95,6 +95,7 @@ class DeviceActivity : AppCompatActivity() {
     private var mediaUi: DialogMediaBinding? = null
     private val backupValues = LinkedHashMap<String, ByteArray>()
     private var lastAuditReport: LinkedHashMap<String, String>? = null
+    private var lastReadSnapshot: LinkedHashMap<String, ByteArray>? = null
     private var lastPairingVariant: Int? = null
     private val bondReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -827,6 +828,7 @@ class DeviceActivity : AppCompatActivity() {
             getString(R.string.ui_audit_link),
             getString(R.string.ui_audit_tracking),
             getString(R.string.ui_audit_cve),
+            getString(R.string.ui_audit_snapshot),
             getString(R.string.ui_audit_export)
         )
         AlertDialog.Builder(this)
@@ -838,7 +840,8 @@ class DeviceActivity : AppCompatActivity() {
                     2 -> showLinkOptions()
                     3 -> showTrackingInfo()
                     4 -> showCveInfo()
-                    5 -> showLastAudit()
+                    5 -> captureSnapshot()
+                    6 -> showLastAudit()
                 }
             }
             .setNegativeButton(getString(R.string.ui_close), null)
@@ -867,6 +870,74 @@ class DeviceActivity : AppCompatActivity() {
             return
         }
         showAuditReport(report)
+    }
+
+    private fun captureSnapshot() {
+        if (!connected || client == null) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val gatt = client ?: return
+        lifecycleScope.launch {
+            binding.devStatus.text = getString(R.string.ui_snapshot_reading)
+            val readable = services.flatMap { it.characteristics }.filter {
+                it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+            }
+            val current = LinkedHashMap<String, ByteArray>()
+            for (ch in readable.take(80)) {
+                val result = gatt.read(ch)
+                if (result.ok) {
+                    current[backupKey(ch)] = result.value?.copyOf() ?: ByteArray(0)
+                }
+            }
+            val previous = lastReadSnapshot
+            lastReadSnapshot = current
+            val text = if (previous == null) {
+                getString(R.string.ui_snapshot_first, current.size)
+            } else {
+                val lines = ArrayList<String>()
+                current.forEach { (key, value) ->
+                    val old = previous[key]
+                    when {
+                        old == null -> lines += getString(
+                            R.string.ui_snapshot_added, snapshotLabel(key), Hex.format(value)
+                        )
+                        !old.contentEquals(value) -> {
+                            val count = maxOf(old.size, value.size)
+                            val positions = (0 until count).filter { i ->
+                                (old.getOrNull(i) ?: 0) != (value.getOrNull(i) ?: 0)
+                            }.take(32).joinToString(",")
+                            lines += getString(
+                                R.string.ui_snapshot_changed_line,
+                                snapshotLabel(key),
+                                Hex.format(old),
+                                Hex.format(value),
+                                positions.ifEmpty { "—" }
+                            )
+                        }
+                    }
+                }
+                previous.keys.filter { it !in current }.forEach {
+                    lines += getString(R.string.ui_snapshot_removed, snapshotLabel(it))
+                }
+                if (lines.isEmpty()) {
+                    getString(R.string.ui_snapshot_same)
+                } else {
+                    getString(R.string.ui_snapshot_changed, lines.size) + "\n\n" +
+                        lines.joinToString("\n")
+                }
+            }
+            EventLog.info("SNAP", text.replace("\n", "; "))
+            if (!isFinishing && !isDestroyed) {
+                binding.devStatus.text = getString(R.string.ui_snapshot_done, current.size)
+                showBatteryInfo(getString(R.string.ui_snapshot_title), text)
+            }
+        }
+    }
+
+    private fun snapshotLabel(key: String): String {
+        val uuid = key.substringAfterLast(':')
+        return runCatching { BleUuids.short(UUID.fromString(uuid)) }.getOrElse { uuid }
     }
 
     private fun showAuditReport(report: Map<String, String>) {

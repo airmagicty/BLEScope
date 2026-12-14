@@ -431,4 +431,14 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_clone_mode_snapshot">"Clone with value snapshot"</string>
     <string name="ui_clone_mode_relay">"Relay clone (forward GATT)"</string>
     <string name="ui_clone_snapshot_reading">"Reading values for snapshot…"</string>
+    <string name="ui_audit_snapshot">"Snapshot and compare"</string>
+    <string name="ui_snapshot_reading">"Reading snapshot…"</string>
+    <string name="ui_snapshot_title">"Value snapshot"</string>
+    <string name="ui_snapshot_first">"First snapshot saved: %1$d characteristics. Change the device state (volume, ANC, reconnect) and repeat."</string>
+    <string name="ui_snapshot_same">"No changes"</string>
+    <string name="ui_snapshot_changed">"Changed characteristics: %1$d"</string>
+    <string name="ui_snapshot_changed_line">"%1$s: %2$s → %3$s; bytes: %4$s"</string>
+    <string name="ui_snapshot_added">"%1$s: added %2$s"</string>
+    <string name="ui_snapshot_removed">"%1$s: no longer readable"</string>
+    <string name="ui_snapshot_done">"Snapshot: %1$d characteristics"</string>
 </resources>
