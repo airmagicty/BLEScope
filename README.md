@@ -26,11 +26,11 @@ services: every action is user-initiated and written to the journal.
 
 ## Install
 
-Download the debug APK here: [`dist/BLEScope-1.9-debug.apk`](dist/BLEScope-1.9-debug.apk)
+Download the signed release APK here: [`dist/BLEScope-2.0-release.apk`](dist/BLEScope-2.0-release.apk)
 or build from source (below).
 
 ```powershell
-adb install -r dist\BLEScope-1.9-debug.apk
+adb install -r dist\BLEScope-2.0-release.apk
 ```
 
 ## Build

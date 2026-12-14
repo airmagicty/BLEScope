@@ -7,6 +7,7 @@ import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.ThemeManager
 import com.athanas.blescope.settings.DeviceBook
+import com.athanas.blescope.settings.AppLanguage
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.log.FileLogSink
 
@@ -15,6 +16,7 @@ class BleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        AppLanguage.applyFromPrefs()
         ThemeManager.apply()
         val sink = FileLogSink(this)
         EventLog.attachSink(sink)

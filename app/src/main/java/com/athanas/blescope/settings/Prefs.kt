@@ -17,7 +17,10 @@ object Prefs {
 
     /** 0 — как в системе, 1 — светлая, 2 — тёмная. */
     var theme: Int
-        get() = prefs.getInt("theme", 0)
+        get() = when (val value = prefs.getInt("theme", 0)) {
+            1, 2 -> 0
+            else -> value
+        }
         set(value) = prefs.edit().putInt("theme", value).apply()
 
     var autoScan: Boolean
@@ -51,4 +54,9 @@ object Prefs {
     var rotationDwell: Int
         get() = prefs.getInt("rotation_dwell", 800)
         set(value) = prefs.edit().putInt("rotation_dwell", value.coerceIn(120, 5000)).apply()
+
+    /** 0 — системный, 1 — English, 2 — русский. */
+    var language: Int
+        get() = prefs.getInt("language", 1)
+        set(value) = prefs.edit().putInt("language", value).apply()
 }

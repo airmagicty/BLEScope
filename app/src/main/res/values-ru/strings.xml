@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BLEScope</string>
+    <string name="device_title">Устройство</string>
+    <string name="disclaimer">BLEScope — учебный и исследовательский инструмент для анализа BLE на собственных устройствах и стендах.
+
+Приложение не предназначено для создания радиопомех, глушения и воздействия на чужие устройства. Использование вне лаборатории и без согласия владельца запрещено и может нарушать законодательство о связи и персональных данных.
+
+Автор не несёт ответственности за последствия применения. Продолжая, вы подтверждаете, что используете приложение осознанно и только в законных целях.
+
+Разработчик: airmagicty</string>
+
+    <string name="tab_scan">Поиск</string>
+    <string name="tab_attack">Атака</string>
+    <string name="tab_emulate">Эмуляция</string>
+    <string name="tab_log">Журнал</string>
+
+    <string name="scan_filter_hint">Фильтр по имени</string>
+    <string name="scan_rssi_label">RSSI не ниже</string>
+    <string name="scan_named_only">Только с именем</string>
+    <string name="scan_start">Старт</string>
+    <string name="scan_stop">Стоп</string>
+    <string name="scan_empty">Пока пусто. Нажмите «Старт» — список появится автоматически.</string>
+    <string name="scan_hint">Нажмите на устройство, чтобы разобрать пакет и открыть GATT.</string>
+
+    <string name="emulate_warning">Передавайте рекламные пакеты только в контролируемой лабораторной среде и только для собственных устройств. Имитация чужих устройств может нарушать закон о связи.</string>
+    <string name="emulate_name">Имя устройства</string>
+    <string name="emulate_mfg">Manufacturer Data (HEX)</string>
+    <string name="emulate_service">Сервис UUID (16 или 128 бит)</string>
+    <string name="emulate_start">Запустить рекламу</string>
+    <string name="emulate_stop">Остановить</string>
+
+    <string name="nus_title">GATT-сервер: Nordic UART (NUS)</string>
+
+    <string name="log_clear">Очистить</string>
+    <string name="log_share">Экспорт</string>
+    <string name="log_empty">Журнал пуст.</string>
+
+    <string name="section_adv">Рекламный пакет</string>
+    <string name="section_gatt">GATT</string>
+</resources>

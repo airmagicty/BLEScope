@@ -1,36 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="help_html"><![CDATA[
-<font color="#C62828"><b>Только для учебных и ознакомительных целей.</b></font><br/>
-Приложение сделано для исследования Bluetooth на собственных устройствах и стендах. Оно не предназначено для создания помех, глушения и воздействия на чужие гаджеты.<br/><br/>
+<font color="#C62828"><b>For education and research only.</b></font><br/>
+Use BLEScope on your own devices and test benches. It is not a jamming or interception tool.<br/><br/>
 
-<b>СКАНЕР</b><br/>
-Показывает эфир: имя, адрес, RSSI и рекламные данные. Фильтры — по имени, адресу, содержимому пакета и уровню сигнала. «Только с именем» включается в Настройках. Нажмите на устройство — откроется разбор пакета и GATT.<br/><br/>
+<b>SEARCH</b><br/>
+List and map show the same devices and switch with one tap (the choice is remembered). Filters: name/address, named-only, device type (headphones, watches, trackers), RSSI. «BR/EDR» starts classic Bluetooth discovery (speakers, old headsets); tap a classic row to request pairing. Tap a BLE row or map marker to open device control. Distance is an RSSI estimate (±50%); pinch zooms the map, double tap resets to 30 m. Calibration: keep the phone 1 m from the beacon for 10 s.<br/><br/>
 
-<b>ПОИСК</b><br/>
-Список и карта — одни и те же устройства, переключаются кнопками «Список» и «Карта» (выбор запоминается). Фильтры: имя/адрес, «с именем», тип (наушники, часы, трекеры), RSSI. Кнопка «BR/EDR» включает поиск классических Bluetooth-устройств (колонки, старые гарнитуры): они появятся в списке с пометкой Classic, по нажатию можно отправить запрос сопряжения. Нажмите на BLE-строку или метку — откроется управление (GATT). Дальность — оценка по RSSI (±50%), щипок меняет масштаб, двойной тап сбрасывает на 30 м. «Калибровка»: 10 секунд на расстоянии 1 м. Направление по одному телефону не измеряется: стрелки ↓/↑ показывают, приближаетесь вы или отходите.<br/><br/>
+<b>ATTACK</b><br/>
+Saved profiles can be rotated with a custom dwell (default 800 ms, minimum 120 ms) — «Start spam», or clone one profile. A profile is saved from the device card («Save profile»); profiles without advertising data are stored by MAC. Everything is written to the journal.<br/><br/>
 
-<b>АТАКА</b><br/>
-Сохранённые профили (пакеты) можно передавать по кругу — «Старт спама», или повторить один — «Клон». Профиль создаётся в карточке устройства кнопкой «Сохранить профиль». Всё пишется в журнал.<br/><br/>
+<b>EMULATION</b><br/>
+Choose a ready packet type (iBeacon, Proximity, Fast Pair, Eddystone, NUS) or enter your own; «Send packet» starts 30 s of advertising. «All templates» rotates them for 30 s with the chosen tempo. The second block is a Nordic UART GATT server (RX/TX).<br/><br/>
 
-<b>ЭМУЛЯЦИЯ</b><br/>
-Выберите готовый тип пакета (iBeacon, Proximity, Fast Pair, Eddystone, NUS) или введите свой; «Отправить пакет» — одна кнопка. «Все шаблоны» отправляет их по кругу 30 секунд, темп выбирается (150/300/600 мс). Второй блок — GATT-сервер Nordic UART (RX/TX).<br/><br/>
+<b>DEVICE</b><br/>
+GATT: read, write, Notify/Indicate, descriptors. «Auto check» reads everything without bonding and lists findings. «Scripts» run ready actions or your JSON with a result dialog. «Media & commands»: play/pause/next/prev and volume (AVRCP), BLE VCS/MCS if supported, and writing text to any writable characteristic.<br/><br/>
 
-<b>УСТРОЙСТВО</b><br/>
-Подключение по GATT: чтение, запись, Notify/Indicate, дескрипторы. «Автопроверка» читает всё без сопряжения и показывает находки. «Сценарии» — готовые действия и свой JSON с отчётом. В меню — «Медиа и команды»: системные play/pause/next/prev и громкость (AVRCP/активный плеер), BLE-команды VCS/MCS, если устройство их отдаёт, и запись текста в характеристику с записью.<br/><br/>
+<b>SETTINGS</b><br/>
+Theme (Default / Cyberpunk 2077), language (English / Russian / System), auto-start scan (off by default), named-only default, keep journal between launches (off by default), txPower calibration and the emergency stop button.<br/><br/>
 
-<b>APPLE И ДРУГИЕ УСТРОЙСТВА</b><br/>
-С AirPods и другими Apple-аксессуарами реклама и Fast Pair работают частично, но управлять ими по GATT нельзя: протокол закрытый и шифрованный. Медиа-клавиши и громкость действуют через системный AVRCP, как с обычными наушниками. Текстовые оповещения возможны только если устройство само отдаёт сервис для текста (NUS или вендорный) — у наушников такого обычно нет.<br/><br/>
+<b>JOURNAL</b><br/>
+Events with DEBUG/INFO/WARN/ERROR levels and stack traces, written to disk as JSONL; export TXT or JSONL. Crashes are logged as CRASH.<br/><br/>
 
-<b>НАСТРОЙКИ</b><br/>
-Тема, автостарт сканирования (по умолчанию выключен), фильтр «с именем», сохранение журнала между запусками (по умолчанию выключено), калибровка txPower и аварийная кнопка «Остановить все атаки, рекламу и соединения».<br/><br/>
+<b>QUICK ACCESS</b><br/>
+The star in the toolbar opens favourites and recent devices; picking one connects immediately. The star in the device card adds/removes it.<br/><br/>
 
-<b>ЖУРНАЛ</b><br/>
-События с уровнями DEBUG/INFO/WARN/ERROR и стеками; пишется на диск, экспорт TXT или JSONL. После сбоя остаётся запись CRASH.<br/><br/>
+<b>APPLE</b><br/>
+AirPods use a closed protocol: advertising/Continuity is visible, GATT control is not; media keys and volume work through AVRCP. Text alerts require a device-side text service.<br/><br/>
 
-Разработчик: airmagicty.
-
-<b>БЫСТРЫЙ ДОСТУП</b><br/>
-Звёздочка в шапке открывает избранные и недавние устройства — выбор сразу подключается. В карточке устройства та же звёздочка добавляет его в список.
+Developer: airmagicty.
 ]]></string>
 </resources>

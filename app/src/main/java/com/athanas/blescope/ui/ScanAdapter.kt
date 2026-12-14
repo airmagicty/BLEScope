@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.athanas.blescope.R
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.ble.Knowledge
+import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.databinding.ItemDeviceBinding
 import java.util.Locale
 
@@ -84,10 +85,16 @@ class ScanAdapter(
         else -> ContextCompat.getColor(context, R.color.rssi_weak)
     }
 
-    private fun iconFor(kind: Knowledge.DeviceKind): Int = when (kind) {
-        Knowledge.DeviceKind.HEADPHONES -> R.drawable.ic_headphones
-        Knowledge.DeviceKind.WATCH -> R.drawable.ic_watch
-        Knowledge.DeviceKind.TRACKER -> R.drawable.ic_tracker
-        else -> R.drawable.ic_device
+    private fun iconFor(kind: Knowledge.DeviceKind): Int {
+        val cyber = Prefs.theme == 3
+        return when (kind) {
+            Knowledge.DeviceKind.HEADPHONES ->
+                if (cyber) R.drawable.tex_ic_headphones else R.drawable.ic_headphones
+            Knowledge.DeviceKind.WATCH ->
+                if (cyber) R.drawable.tex_ic_watch else R.drawable.ic_watch
+            Knowledge.DeviceKind.TRACKER ->
+                if (cyber) R.drawable.tex_ic_tracker else R.drawable.ic_tracker
+            else -> if (cyber) R.drawable.tex_ic_device else R.drawable.ic_device
+        }
     }
 }

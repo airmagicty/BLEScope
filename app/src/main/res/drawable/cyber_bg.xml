@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/cyber_bg" />
-        </shape>
-    </item>
-    <item android:drawable="@drawable/cyber_grid" />
+    <item android:drawable="@drawable/tex_bg_main" />
+    <item
+        android:drawable="@drawable/tex_scanlines"
+        android:alpha="0.08" />
 </layer-list>

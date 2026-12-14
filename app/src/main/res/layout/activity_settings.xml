@@ -42,25 +42,48 @@
                     android:id="@+id/themeSystem"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Как в системе" />
-
-                <RadioButton
-                    android:id="@+id/themeLight"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Светлая" />
-
-                <RadioButton
-                    android:id="@+id/themeDark"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Тёмная" />
+                    android:text="По умолчанию" />
 
                 <RadioButton
                     android:id="@+id/themeCyber"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Киберпанк (неон)" />
+                    android:text="Киберпанк 2077" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Язык / Language"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <RadioGroup
+                android:id="@+id/langGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/langEn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="English" />
+
+                <RadioButton
+                    android:id="@+id/langRu"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="Русский" />
+
+                <RadioButton
+                    android:id="@+id/langSystem"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="System" />
             </RadioGroup>
 
             <View

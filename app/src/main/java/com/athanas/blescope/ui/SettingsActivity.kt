@@ -10,6 +10,7 @@ import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.ThemeManager
+import com.athanas.blescope.settings.AppLanguage
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -23,22 +24,17 @@ class SettingsActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         when (Prefs.theme) {
-            1 -> binding.themeLight.isChecked = true
-            2 -> binding.themeDark.isChecked = true
             3 -> binding.themeCyber.isChecked = true
             else -> binding.themeSystem.isChecked = true
         }
         binding.themeGroup.setOnCheckedChangeListener { _, checkedId ->
             Prefs.theme = when (checkedId) {
-                binding.themeLight.id -> 1
-                binding.themeDark.id -> 2
                 binding.themeCyber.id -> 3
                 else -> 0
             }
             AppCompatDelegate.setDefaultNightMode(
                 when (Prefs.theme) {
-                    1 -> AppCompatDelegate.MODE_NIGHT_NO
-                    2, 3 -> AppCompatDelegate.MODE_NIGHT_YES
+                    3 -> AppCompatDelegate.MODE_NIGHT_YES
                     else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
                 }
             )
@@ -60,6 +56,21 @@ class SettingsActivity : AppCompatActivity() {
                 if (checked) "Журнал сохранится и подгрузится при следующем запуске"
                 else "При следующем запуске файл журнала будет очищен"
             )
+        }
+
+        when (Prefs.language) {
+            2 -> binding.langRu.isChecked = true
+            0 -> binding.langSystem.isChecked = true
+            else -> binding.langEn.isChecked = true
+        }
+        binding.langGroup.setOnCheckedChangeListener { _, checkedId ->
+            Prefs.language = when (checkedId) {
+                binding.langRu.id -> 2
+                binding.langSystem.id -> 0
+                else -> 1
+            }
+            AppLanguage.applyFromPrefs()
+            recreate()
         }
 
         binding.txPowerSeek.progress = Prefs.txPower + 100

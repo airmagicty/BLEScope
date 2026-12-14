@@ -1,40 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="info_html"><![CDATA[
-<font color="#00E5FF"><b>РОЛИ В ЭФИРЕ</b></font><br/>
-BLE: <b>периферия</b> рекламирует и ждёт, <b>централь</b> (телефон) сканирует и подключается. Наушники — периферия, телефон — централь. Приложение может быть периферией (реклама, Fast Pair, NUS-сервер), но телефон подключится только если сам захочет.<br/><br/>
-Classic (BR/EDR): телефон — источник (A2DP source), наушники — приёмник (sink); команды плеера и громкости идут по AVRCP.<br/><br/>
+<font color="#00E5FF"><b>RADIO ROLES</b></font><br/>
+BLE: the <b>peripheral</b> advertises and waits, the <b>central</b> (phone) scans and connects. Headphones are peripheral, the phone is central. The app can be a peripheral (advertising, Fast Pair, NUS server), but a phone connects only if it decides to.<br/><br/>
+Classic (BR/EDR): the phone is the A2DP source, headphones are the sink; player and volume commands travel over AVRCP.<br/><br/>
 
-<font color="#00E5FF"><b>AIRDROP: КАК ЭТО РАБОТАЕТ</b></font><br/>
-1. BLE-реклама Apple Continuity — только обнаружение («я рядом»).<br/>
-2. AWDL — проприетарный Wi-Fi peer-to-peer, устройства синхронизируют окна.<br/>
-3. Поверх AWDL — TLS с проверкой личности (хэши контактов/Apple ID).<br/>
-Поэтому файл уходит только тому, кто разрешил приём. С Android это не повторить: AWDL закрыт и публичных API нет.<br/><br/>
-Типы Continuity, которые декодирует приложение: 0x02 iBeacon, 0x05 AirDrop, 0x07 Proximity Pairing (AirPods), 0x09 AirPlay, 0x0C Handoff, 0x10 Nearby Info, 0x12 Find My.<br/><br/>
+<font color="#00E5FF"><b>AIRDROP: HOW IT WORKS</b></font><br/>
+1. BLE Apple Continuity advertising — discovery only.<br/>
+2. AWDL — proprietary Wi-Fi peer-to-peer with synchronised windows.<br/>
+3. TLS with identity verification (contact/Apple ID hashes) on top.<br/>
+That is why a file is accepted only by a device that allowed it. Android cannot replicate this: AWDL is closed and has no public API.<br/><br/>
+Continuity types decoded by the app: 0x02 iBeacon, 0x05 AirDrop, 0x07 Proximity Pairing (AirPods), 0x09 AirPlay, 0x0C Handoff, 0x10 Nearby Info, 0x12 Find My.<br/><br/>
 
-<font color="#00E5FF"><b>GATT: ЧТЕНИЕ, ЗАПИСЬ, УВЕДОМЛЕНИЯ</b></font><br/>
-<b>READ</b> — запрос текущего значения характеристики. Устройство может ответить, отказать (код 2), потребовать сопряжение (5/8) или не ответить (133/137).<br/>
-<b>WRITE</b> — отправка команды или параметра. Устройство принимает её, если характеристика объявлена записываемой и политика безопасности позволяет; иначе код 3.<br/>
-<b>NOTIFY/INDICATE</b> — устройство само присылает значения после подписки (CCCD 0x2902). Так приходят пульс, батарея, телеметрия.<br/>
-<b>DESCRIPTOR</b> — метаданные характеристики (CCCD, User Description, Presentation Format).<br/><br/>
-Частые характеристики и смысл:<br/>
-2A00 Device Name — имя; запись иногда переименовывает.<br/>
-2A01 Appearance — категория устройства.<br/>
-2A04 Connection Parameters — интервал/латентность/таймаут, обычно только чтение.<br/>
-2A06 Alert Level — запись 0x00/0x01/0x02 включает звук или вибрацию.<br/>
-2A19 Battery Level — заряд в процентах, чтение/Notify.<br/>
-2A29 Manufacturer, 2A24 Model, 2A25 Serial, 2A26 Firmware — паспорт устройства.<br/>
-2A37 Heart Rate — поток измерений, 2A39 — сброс накопленных калорий.<br/>
-2B7E Volume Control Point (VCS) — громкость в LE Audio; 2BA4 Media Control Point (MCS) — play/pause/next.<br/><br/>
+<font color="#00E5FF"><b>GATT: READ, WRITE, NOTIFY</b></font><br/>
+<b>READ</b> — request the current value. The device may answer, refuse (code 2), require pairing (5/8) or stop responding (133/137).<br/>
+<b>WRITE</b> — send a command or parameter. It is applied only if the characteristic is writable and security allows it; otherwise code 3.<br/>
+<b>NOTIFY/INDICATE</b> — the device pushes values after subscribing through CCCD 0x2902 (battery, heart rate, telemetry).<br/>
+<b>DESCRIPTOR</b> — metadata of a characteristic (CCCD, user description, presentation format).<br/><br/>
+Common characteristics: 2A00 Device Name, 2A01 Appearance, 2A04 Connection Parameters, 2A06 Alert Level (write 0x02 to beep), 2A19 Battery Level, 2A29 Manufacturer, 2A24 Model, 2A25 Serial, 2A26 Firmware, 2A37 Heart Rate, 2A39 Heart Rate Control Point, 2B7E Volume Control Point (VCS), 2BA4 Media Control Point (MCS).<br/><br/>
 
-<font color="#00E5FF"><b>ПОЧЕМУ ЗАРЯД НЕ ПРИХОДИТ</b></font><br/>
-Заряд отдаёт характеристика 2A19 в сервисе Battery (180F). Если её нет, устройство не публикует заряд по GATT: Sony, например, показывает его только в своём приложении через закрытый протокол. Тогда кнопка «Заряд» честно скажет, что источника нет, а в журнале будет причина.<br/><br/>
+<font color="#00E5FF"><b>WHY BATTERY IS MISSING</b></font><br/>
+Battery comes from characteristic 2A19 in the Battery service (180F). If it is absent, the device does not publish charge over GATT — Sony, for example, shows it only in its own app through a proprietary protocol. The «Battery» action then reports the reason and logs it.<br/><br/>
 
-<font color="#00E5FF"><b>ЧТО БУДЕТ, ЕСЛИ ЗАПИСАТЬ</b></font><br/>
-Устройство либо применит значение (звук, громкость, режим), либо откажет — код в журнале. Опасные записи: DFU/обновление прошивки, сброс настроек, вендорные команды без документации. Начинайте с чтения и понятных стандартных характеристик; после каждой записи проверяйте журнал.<br/><br/>
+<font color="#00E5FF"><b>WHAT HAPPENS ON WRITE</b></font><br/>
+The device either applies the value (sound, volume, mode) or refuses with a status code in the journal. Dangerous writes: DFU/firmware update, factory reset, undocumented vendor commands. Start with reads and standard characteristics, check the journal after every write.<br/><br/>
 
-<font color="#00E5FF"><b>APPLE И ДРУГИЕ</b></font><br/>
-AirPods: реклама и Continuity видны, Fast Pair — нет (у Apple свой протокол), управление по GATT недоступно (закрыто и шифровано). Медиа-клавиши и громкость работают через системный AVRCP. Текстовые оповещения возможны только при наличии у устройства сервиса текста.<br/><br/>
-<font color="#FF2A6D"><b>Только свои устройства и стенд. Приложение не создаёт помех и не перехватывает чужой трафик.</b></font>
+<font color="#00E5FF"><b>APPLE AND OTHERS</b></font><br/>
+AirPods: advertising/Continuity is visible, Fast Pair is not (Apple’s own protocol), GATT control is closed and encrypted. Media keys and volume work via system AVRCP. Text alerts require a device-side text service.<br/><br/>
+<font color="#FF2A6D"><b>Your own devices and test bench only. The app does not jam radios or intercept third-party traffic.</b></font>
 ]]></string>
 </resources>
