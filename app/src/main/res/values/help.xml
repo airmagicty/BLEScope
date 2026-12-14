@@ -28,6 +28,10 @@ The star in the toolbar opens favourites and recent devices; picking one connect
 <b>APPLE</b><br/>
 AirPods use a closed protocol: advertising/Continuity is visible, GATT control is not; media keys and volume work through AVRCP. Text alerts require a device-side text service.<br/><br/>
 
+<b>GATT SERVER (NUS)</b><br/>
+Emulation → Start server turns the phone into a BLE peripheral with Nordic UART: RX 6E400002 (write) and TX 6E400003 (notify). Another phone or app (for example nRF Connect) scans, connects, writes to RX; the RX value appears in the journal, and the Send to TX button pushes text to subscribed clients. Use it to test your own client or demonstrate a peripheral without extra hardware.<br/><br/>
+<b>VOLUME / MEDIA</b><br/>
+BLE volume and player buttons work only when the device exposes LE Audio services VCS (0x1844) and MCS (0x1848). Classic headphones (Sony WH-1000XM4, most JBL/EDIFIER, AirPods) do not have them, so those buttons stay disabled or report “service not found”. System media keys were removed: they controlled only the phone.<br/><br/>
 Developer: airmagicty.
 ]]></string>
 </resources>

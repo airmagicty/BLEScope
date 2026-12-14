@@ -189,7 +189,7 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
                     val profile = list[iterations % list.size]
-                    val result = spamEngine.start(profile, connectable = false, timeoutMs = dwell)
+                    val result = spamEngine.start(profile, connectable = profile.connectable, timeoutMs = dwell)
                     EventLog.debug(
                         "SPAM",
                         "итерация ${iterations + 1}: ${profile.name}",

@@ -31,8 +31,16 @@ class AdvEngine(private val context: Context) {
         val advertiser = adapter.bluetoothLeAdvertiser
             ?: return Result(false, "устройство не поддерживает BLE-рекламу")
 
+        val fitted = fitProfile(profile)
+        if (fitted != profile) {
+            com.athanas.blescope.log.EventLog.warn(
+                "ADV",
+                "профиль «${profile.name}» ужат до лимита 31 байт",
+                details = fitted.summary()
+            )
+        }
         val data: AdvertiseData = try {
-            buildData(profile)
+            buildData(fitted)
         } catch (e: Exception) {
             return Result(false, "пакет не собирается: ${e.message}")
         }
@@ -93,6 +101,45 @@ class AdvEngine(private val context: Context) {
             builder.addManufacturerData(companyId, bytes.copyOfRange(2, bytes.size))
         }
         return builder.build()
+    }
+
+    /** Приводит пакет к лимиту legacy-рекламы 31 байт: сначала убирает Service Data, затем UUID, затем режет Manufacturer Data. */
+    private fun fitProfile(profile: AdProfile): AdProfile {
+        var manufacturer = profile.manufacturer?.copyOf()
+        val uuids = profile.serviceUuids.toMutableList()
+        val serviceData = profile.serviceData.toMutableList()
+
+        fun estimatedSize(): Int {
+            var total = 3 // flags
+            if (manufacturer != null && manufacturer!!.size >= 3) {
+                total += 4 + (manufacturer!!.size - 2)
+            }
+            uuids.forEach { text ->
+                val uuid = BleUuids.parse(text) ?: return@forEach
+                total += if (BleUuids.short(uuid).startsWith("0x")) 4 else 18
+            }
+            serviceData.forEach { record ->
+                val uuid = BleUuids.parse(record.uuid) ?: return@forEach
+                val bytes = Hex.parse(record.dataHex)?.size ?: 0
+                total += 2 + (if (BleUuids.short(uuid).startsWith("0x")) 2 else 16) + bytes
+            }
+            return total
+        }
+
+        while (estimatedSize() > 31 && serviceData.isNotEmpty()) {
+            serviceData.removeAt(serviceData.lastIndex)
+        }
+        while (estimatedSize() > 31 && uuids.isNotEmpty()) {
+            uuids.removeAt(uuids.lastIndex)
+        }
+        while (estimatedSize() > 31 && manufacturer != null && manufacturer!!.size > 3) {
+            manufacturer = manufacturer!!.copyOf(manufacturer!!.size - 1)
+        }
+        return profile.copy(
+            manufacturerHex = manufacturer?.let { Hex.format(it) },
+            serviceUuids = uuids,
+            serviceData = serviceData
+        )
     }
 
     private fun failureText(code: Int): String = when (code) {

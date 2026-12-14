@@ -8,7 +8,8 @@ data class PacketPreset(
     val description: String,
     val manufacturerHex: String? = null,
     val serviceUuids: List<String> = emptyList(),
-    val serviceData: List<AdParser.ServiceDataRecord> = emptyList()
+    val serviceData: List<AdParser.ServiceDataRecord> = emptyList(),
+    val connectable: Boolean = false
 ) {
     fun toProfile(): AdProfile = AdProfile(
         id = "preset-" + name,
@@ -16,6 +17,7 @@ data class PacketPreset(
         manufacturerHex = manufacturerHex,
         serviceUuids = serviceUuids,
         serviceData = serviceData,
+        connectable = connectable,
         source = "preset"
     )
 }
@@ -31,7 +33,8 @@ object PacketPresets {
         PacketPreset(
             name = "Proximity (AirPods-like)",
             description = "Apple Continuity subtype 0x07 — шаблон всплывающего сопряжения.",
-            manufacturerHex = "4C 00 07 19 01 02 03 04 05 06 07 08 09 0A 0B 0C"
+            manufacturerHex = "4C 00 07 19 01 02 03 04 05 06 07 08 09 0A 0B 0C",
+            connectable = true
         ),
         PacketPreset(
             name = "Samsung Buds (демо)",
@@ -41,12 +44,14 @@ object PacketPresets {
         PacketPreset(
             name = "Fast Pair: WH-1000XM4",
             description = "Google Fast Pair, model 0xCC438E — «наушники Sony» в списке поблизости.",
-            serviceData = listOf(AdParser.ServiceDataRecord("FE2C", "CC 43 8E"))
+            serviceData = listOf(AdParser.ServiceDataRecord("FE2C", "CC 43 8E")),
+            connectable = true
         ),
         PacketPreset(
             name = "Fast Pair: Pixel Buds",
             description = "Google Fast Pair, model 0x0582FD.",
-            serviceData = listOf(AdParser.ServiceDataRecord("FE2C", "05 82 FD"))
+            serviceData = listOf(AdParser.ServiceDataRecord("FE2C", "05 82 FD")),
+            connectable = true
         ),
         PacketPreset(
             name = "Eddystone-UID",
@@ -56,7 +61,8 @@ object PacketPresets {
         PacketPreset(
             name = "NUS-сервис",
             description = "Nordic UART: только Service UUID, без данных.",
-            serviceUuids = listOf("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+            serviceUuids = listOf("6E400001-B5A3-F393-E0A9-E50E24DCCA9E"),
+            connectable = true
         )
     )
 }

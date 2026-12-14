@@ -294,4 +294,12 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_english">"English"</string>
     <string name="ui_hex">"HEX"</string>
     <string name="ui_device_type_icon">"Device type"</string>
+    <string name="ui_probe_functions">"Check available functions"</string>
+    <string name="ui_probe_results">"Available functions"</string>
+    <string name="ui_probe_battery_available">"Battery (2A19): %1$s"</string>
+    <string name="ui_probe_media_available">"BLE media (VCS/MCS): %1$s"</string>
+    <string name="ui_probe_read_count">"Readable characteristics: %1$d"</string>
+    <string name="ui_probe_write_count">"Writable characteristics: %1$d"</string>
+    <string name="ui_yes">"yes"</string>
+    <string name="ui_no">"no"</string>
 </resources>

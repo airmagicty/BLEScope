@@ -53,16 +53,6 @@ object Scripts {
             }
         ),
         Script(
-            id = "alert",
-            name = "Звуковой алерт (2A06)",
-            description = "Пишет Alert Level=High, ждёт 2 с и возвращает No Alert. Не все устройства поддерживают запись.",
-            steps = listOf(
-                ScriptStep("write", uuid = "2A06", hex = "02"),
-                ScriptStep("delay", ms = 2000),
-                ScriptStep("write", uuid = "2A06", hex = "00")
-            )
-        ),
-        Script(
             id = "notify-loop",
             name = "Нагрузка на CCCD ×3",
             description = "Трижды включает и выключает уведомления — проверка устойчивости подписки.",

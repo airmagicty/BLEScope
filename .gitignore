@@ -11,3 +11,4 @@ keystore/
 *.jks
 .test
 dist/.archive
+.nrftools

@@ -190,6 +190,18 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/probeButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:enabled="false"
+                android:minHeight="48dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/ui_probe_functions"
+                android:textSize="12sp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

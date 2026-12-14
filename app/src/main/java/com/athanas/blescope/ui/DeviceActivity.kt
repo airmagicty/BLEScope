@@ -119,7 +119,8 @@ class DeviceActivity : AppCompatActivity() {
         device = remote
 
         deviceName = cleanName(intent.getStringExtra(EXTRA_NAME))
-        raw = intent.getStringExtra(EXTRA_RAW)?.let { Hex.parse(it) }
+        raw = (intent.getStringExtra(EXTRA_RAW) ?: DeviceBook.entry(address)?.rawHex)
+            ?.let { Hex.parse(it) }
         entries = AdParser.parse(raw)
 
         binding.devName.text = deviceName?.takeIf { it.isNotBlank() } ?: getString(R.string.ui_unnamed)
@@ -145,6 +146,12 @@ class DeviceActivity : AppCompatActivity() {
         binding.mediaButton.setOnClickListener { showMediaDialog() }
         binding.writeCharButton.setOnClickListener { chooseWritableCharacteristic() }
         binding.writeAllButton.setOnClickListener { showWriteAllDialog() }
+        binding.probeButton.setOnClickListener { probeFeatures(true) }
+        binding.batteryButton.isEnabled = false
+        binding.mediaButton.isEnabled = false
+        binding.writeCharButton.isEnabled = false
+        binding.writeAllButton.isEnabled = false
+        binding.probeButton.isEnabled = false
         AppControl.register("device") {
             scriptJob?.cancel()
             scriptJob = null
@@ -375,12 +382,17 @@ class DeviceActivity : AppCompatActivity() {
                 details = getString(R.string.ui_services_in_ms, found.size, System.currentTimeMillis() - startedAt)
             )
             services = found
-            DeviceBook.touch(device.address, deviceName ?: device.address)
+            DeviceBook.touch(
+                device.address,
+                deviceName ?: device.address,
+                raw?.let { Hex.compact(it) }
+            )
             binding.connectButton.text = getString(R.string.ui_disconnect)
             binding.autoScanButton.isEnabled = true
             binding.cloneButton.isEnabled = true
             binding.devStatus.text = getString(R.string.ui_connected_services, found.size)
             adapter.rows = buildRows()
+            probeFeatures(false)
         }
     }
 
@@ -393,6 +405,48 @@ class DeviceActivity : AppCompatActivity() {
         handleDisconnected()
     }
 
+    private fun probeFeatures(showDialog: Boolean) {
+        if (!connected) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val chars = services.flatMap { it.characteristics }
+        val battery = chars.any {
+            it.uuid == BATTERY_LEVEL &&
+                it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+        }
+        val vcs = services.firstOrNull { it.uuid == VCS_SERVICE }
+            ?.getCharacteristic(VCS_CONTROL_POINT) != null
+        val mcs = services.firstOrNull { it.uuid == MCS_SERVICE }
+            ?.getCharacteristic(MCS_CONTROL_POINT) != null
+        val writable = chars.count { hasWrite(it) }
+        val readable = chars.count {
+            it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+        }
+
+        binding.batteryButton.isEnabled = battery
+        binding.mediaButton.isEnabled = vcs || mcs
+        binding.writeCharButton.isEnabled = writable > 0
+        binding.writeAllButton.isEnabled = writable > 0
+        binding.probeButton.isEnabled = true
+
+        val text = buildString {
+            appendLine(getString(R.string.ui_probe_battery_available, yesNo(battery)))
+            appendLine(getString(R.string.ui_probe_media_available, yesNo(vcs || mcs)))
+            appendLine(getString(R.string.ui_probe_read_count, readable))
+            append(getString(R.string.ui_probe_write_count, writable))
+        }
+        EventLog.info("PROBE", text.replace("\n", "; "))
+        if (showDialog) {
+            showBatteryInfo(getString(R.string.ui_probe_results), text)
+        } else {
+            binding.devStatus.text = getString(R.string.ui_probe_battery_available, yesNo(battery))
+        }
+    }
+
+    private fun yesNo(value: Boolean): String =
+        getString(if (value) R.string.ui_yes else R.string.ui_no)
+
     private fun handleDisconnected() {
         connected = false
         subscribed.clear()
@@ -402,6 +456,11 @@ class DeviceActivity : AppCompatActivity() {
         binding.connectButton.text = getString(R.string.ui_connect)
         binding.autoScanButton.isEnabled = false
         binding.cloneButton.isEnabled = false
+        binding.batteryButton.isEnabled = false
+        binding.mediaButton.isEnabled = false
+        binding.writeCharButton.isEnabled = false
+        binding.writeAllButton.isEnabled = false
+        binding.probeButton.isEnabled = false
         binding.devStatus.text = getString(R.string.ui_disconnected)
         adapter.rows = buildRows()
     }

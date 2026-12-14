@@ -9,7 +9,8 @@ data class BookEntry(
     val address: String,
     val name: String,
     val favorite: Boolean,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val rawHex: String? = null
 )
 
 /**
@@ -32,13 +33,16 @@ object DeviceBook {
         compareByDescending<BookEntry> { it.favorite }.thenByDescending { it.updatedAt }
     )
 
-    fun touch(address: String, name: String) {
+    fun entry(address: String): BookEntry? = entries[address]
+
+    fun touch(address: String, name: String, rawHex: String? = null) {
         val old = entries[address]
         entries[address] = BookEntry(
             address = address,
             name = name.ifBlank { old?.name ?: address },
             favorite = old?.favorite ?: false,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = System.currentTimeMillis(),
+            rawHex = rawHex?.takeIf { it.isNotBlank() } ?: old?.rawHex
         )
         persist()
     }
@@ -50,7 +54,8 @@ object DeviceBook {
             address = address,
             name = name.ifBlank { old?.name ?: address },
             favorite = favorite,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = System.currentTimeMillis(),
+            rawHex = old?.rawHex
         )
         persist()
         return favorite
@@ -70,7 +75,8 @@ object DeviceBook {
                     address = address,
                     name = item.optString("name").ifBlank { address },
                     favorite = item.optBoolean("favorite", false),
-                    updatedAt = item.optLong("updatedAt", 0L)
+                    updatedAt = item.optLong("updatedAt", 0L),
+                    rawHex = item.optString("rawHex").takeIf { it.isNotBlank() }
                 )
             }
         }
@@ -85,6 +91,7 @@ object DeviceBook {
                 put("name", entry.name)
                 put("favorite", entry.favorite)
                 put("updatedAt", entry.updatedAt)
+                entry.rawHex?.let { put("rawHex", it) }
             })
         }
         prefs.edit().putString("entries", array.toString()).apply()

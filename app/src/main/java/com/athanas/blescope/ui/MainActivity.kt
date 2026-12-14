@@ -1,6 +1,8 @@
 package com.athanas.blescope.ui
 
 import android.os.Bundle
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.widget.ScrollView
 import android.widget.TextView
 import android.text.Html
@@ -34,6 +36,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
+        applyBottomNavTheme()
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             show(item.itemId)
@@ -43,6 +46,25 @@ class MainActivity : AppCompatActivity() {
             binding.bottomNav.selectedItemId = R.id.nav_scan
         }
         maybeShowDisclaimer()
+    }
+
+    private fun applyBottomNavTheme() {
+        if (Prefs.theme != 3) return
+        binding.bottomNav.setBackgroundResource(R.drawable.cyber_panel)
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf()
+        )
+        val colors = intArrayOf(
+            Color.parseColor("#00E5FF"),
+            Color.parseColor("#7FA6B5")
+        )
+        val tint = ColorStateList(states, colors)
+        binding.bottomNav.itemIconTintList = tint
+        binding.bottomNav.itemTextColor = tint
+        binding.bottomNav.setItemActiveIndicatorColor(
+            ColorStateList.valueOf(Color.parseColor("#223A46"))
+        )
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -104,6 +126,7 @@ class MainActivity : AppCompatActivity() {
                         android.content.Intent(this, DeviceActivity::class.java)
                             .putExtra(DeviceActivity.EXTRA_ADDRESS, entry.address)
                             .putExtra(DeviceActivity.EXTRA_NAME, entry.name)
+                            .putExtra(DeviceActivity.EXTRA_RAW, entry.rawHex)
                             .putExtra(DeviceActivity.EXTRA_AUTO_CONNECT, true)
                     )
                     true

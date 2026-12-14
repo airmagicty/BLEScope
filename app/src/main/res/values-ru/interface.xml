@@ -294,4 +294,12 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_english">"English"</string>
     <string name="ui_hex">"HEX"</string>
     <string name="ui_device_type_icon">"Тип устройства"</string>
+    <string name="ui_probe_functions">"Проверить доступные функции"</string>
+    <string name="ui_probe_results">"Доступные функции"</string>
+    <string name="ui_probe_battery_available">"Заряд (2A19): %1$s"</string>
+    <string name="ui_probe_media_available">"BLE-медиа (VCS/MCS): %1$s"</string>
+    <string name="ui_probe_read_count">"Характеристик для чтения: %1$d"</string>
+    <string name="ui_probe_write_count">"Характеристик для записи: %1$d"</string>
+    <string name="ui_yes">"да"</string>
+    <string name="ui_no">"нет"</string>
 </resources>

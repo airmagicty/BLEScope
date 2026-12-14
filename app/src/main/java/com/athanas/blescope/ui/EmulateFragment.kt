@@ -140,7 +140,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
         binding.emulateStop.isEnabled = true
         EventLog.info("ADV", "отправка пакета: ${profile.name}", details = profile.summary())
         advJob = viewLifecycleOwner.lifecycleScope.launch {
-            val result = engine.start(profile, connectable = false, timeoutMs = 30_000)
+            val result = engine.start(profile, connectable = profile.connectable, timeoutMs = 30_000)
             if (result.ok) {
                 EventLog.info("ADV", "пакет «${profile.name}» запущен на 30 с")
             } else {
@@ -178,7 +178,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
                     val preset = PacketPresets.all[count % PacketPresets.all.size]
-                    engine.start(preset.toProfile(), connectable = false, timeoutMs = dwell.toInt())
+                    engine.start(preset.toProfile(), connectable = preset.connectable, timeoutMs = dwell.toInt())
                     binding.emulateStatus.text = String.format(
                         Locale.US, "%d: %s (%d мс)", count + 1, preset.name, dwell
                     )

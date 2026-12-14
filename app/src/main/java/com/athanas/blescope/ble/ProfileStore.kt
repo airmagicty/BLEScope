@@ -39,7 +39,16 @@ object ProfileStore {
 
     fun add(profile: AdProfile): Boolean {
         if (!profile.isValid()) return false
-        if (_profiles.value.any { it.id == profile.id }) return false
+        val existing = _profiles.value.firstOrNull { it.id == profile.id }
+        if (existing != null) {
+            if (!existing.hasPayload() && profile.hasPayload()) {
+                _profiles.update { list -> list.map { if (it.id == profile.id) profile else it } }
+                persist()
+                EventLog.info("PROFILE", "обновлён профиль ${profile.name}", details = profile.summary())
+                return true
+            }
+            return false
+        }
         _profiles.update { it + profile }
         persist()
         EventLog.info("PROFILE", "добавлен профиль ${profile.name}", details = profile.summary())
