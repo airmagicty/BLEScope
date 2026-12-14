@@ -15,21 +15,21 @@
             android:layout_height="wrap_content"
             android:background="#22C62828"
             android:padding="8dp"
-            android:text="Только для собственных устройств и изолированного стенда. Массовая имитация чужих BLE-устройств создаёт радиопомехи и может преследоваться по закону."
+            android:text="@string/ui_attack_warning"
             android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Как пользоваться: сохраните профиль в карточке устройства («Сохранить профиль») → выберите профили → задайте dwell и лимит → «Старт спама». Клон ниже повторяет один выбранный пакет."
+            android:text="@string/ui_attack_howto"
             android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Спам: ротация рекламных пакетов"
+            android:text="@string/ui_attack_spam_title"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -37,14 +37,14 @@
             android:id="@+id/spamSelection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Профили не выбраны"
+            android:text="@string/ui_profiles_not_selected"
             android:textSize="12sp" />
 
         <Button
             android:id="@+id/spamPick"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Выбрать профили" />
+            android:text="@string/ui_pick_profiles" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -56,7 +56,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Dwell, мс"
+                android:hint="@string/ui_dwell_ms"
                 android:importantForAutofill="no"
                 android:inputType="number"
                 android:text="250"
@@ -67,7 +67,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Длительность, с"
+                android:hint="@string/ui_duration_s"
                 android:importantForAutofill="no"
                 android:inputType="number"
                 android:text="30"
@@ -84,7 +84,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Старт спама" />
+                android:text="@string/ui_spam_start" />
 
             <Button
                 android:id="@+id/spamStop"
@@ -93,14 +93,14 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:enabled="false"
-                android:text="Стоп" />
+                android:text="@string/ui_stop" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/spamStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Ротация не запущена"
+            android:text="@string/ui_rotation_not_started"
             android:textSize="12sp" />
 
         <View
@@ -112,7 +112,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Клон: реклама выбранного профиля"
+            android:text="@string/ui_clone_title"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -120,14 +120,14 @@
             android:id="@+id/cloneSelection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Профиль не выбран"
+            android:text="@string/ui_profile_not_selected"
             android:textSize="12sp" />
 
         <Button
             android:id="@+id/clonePick"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Выбрать профиль" />
+            android:text="@string/ui_pick_profile" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -139,7 +139,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Запустить клон" />
+                android:text="@string/ui_clone_start" />
 
             <Button
                 android:id="@+id/cloneStop"
@@ -148,14 +148,14 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:enabled="false"
-                android:text="Стоп" />
+                android:text="@string/ui_stop" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/cloneStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Клон не запущен"
+            android:text="@string/ui_clone_not_started"
             android:textSize="12sp" />
 
         <View
@@ -167,7 +167,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Профили"
+            android:text="@string/ui_profiles"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -181,13 +181,13 @@
             android:id="@+id/profileDelete"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Удалить профиль…" />
+            android:text="@string/ui_delete_profile" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Профили создаются из карточки устройства: откройте скан → устройство → «Сохранить профиль»."
+            android:text="@string/ui_profiles_hint"
             android:textSize="11sp" />
 
     </LinearLayout>

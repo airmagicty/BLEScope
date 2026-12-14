@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="?attr/scopePanel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -21,78 +20,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/ui_system_media_keys_avrcp_active_player"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnPrev"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="⏮"
-                android:textSize="16sp" />
-
-            <Button
-                android:id="@+id/btnPlayPause"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="⏯"
-                android:textSize="16sp" />
-
-            <Button
-                android:id="@+id/btnNext"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="⏭"
-                android:textSize="16sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnVolDown"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Vol −"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnVolUp"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="Vol +"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnMute"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="Mute"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:text="@string/ui_ble_audio_controls_if_supported"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -107,7 +34,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="BLE Vol −"
+                android:text="@string/ui_ble_vol_down"
                 android:textSize="12sp" />
 
             <Button
@@ -116,7 +43,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="BLE Vol +"
+                android:text="@string/ui_ble_vol_up"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -130,7 +57,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="BLE ▶"
+                android:text="@string/ui_ble_play"
                 android:textSize="12sp" />
 
             <Button
@@ -139,7 +66,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="BLE ⏸"
+                android:text="@string/ui_ble_pause"
                 android:textSize="12sp" />
 
             <Button
@@ -148,7 +75,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="BLE ⏭"
+                android:text="@string/ui_ble_next"
                 android:textSize="12sp" />
         </LinearLayout>
 

@@ -6,14 +6,4 @@
         android:icon="@drawable/ic_star_border"
         android:title="@string/ui_add_to_favourites"
         app:showAsAction="always" />
-    <item
-        android:id="@+id/action_media"
-        android:icon="@drawable/ic_media"
-        android:title="@string/ui_media_and_commands"
-        app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_battery"
-        android:icon="@drawable/ic_battery"
-        android:title="@string/ui_battery"
-        app:showAsAction="ifRoom" />
 </menu>

@@ -8,14 +8,12 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.text.InputType
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +79,7 @@ class DeviceActivity : AppCompatActivity() {
     private var entries: List<AdParser.Entry> = emptyList()
     private val findings = ArrayList<VulnScanner.Finding>()
     private var mediaUi: DialogMediaBinding? = null
+    private val backupValues = LinkedHashMap<String, ByteArray>()
     private var vulnJob: Job? = null
     private var scriptJob: Job? = null
     private var cloneServer: CloneServer? = null
@@ -142,6 +141,10 @@ class DeviceActivity : AppCompatActivity() {
         binding.scriptsButton.setOnClickListener { showScripts() }
         binding.saveProfileButton.setOnClickListener { saveProfile() }
         binding.cloneButton.setOnClickListener { toggleClone() }
+        binding.batteryButton.setOnClickListener { readBattery() }
+        binding.mediaButton.setOnClickListener { showMediaDialog() }
+        binding.writeCharButton.setOnClickListener { chooseWritableCharacteristic() }
+        binding.writeAllButton.setOnClickListener { showWriteAllDialog() }
         AppControl.register("device") {
             scriptJob?.cancel()
             scriptJob = null
@@ -170,14 +173,6 @@ class DeviceActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_battery) {
-            readBattery()
-            return true
-        }
-        if (item.itemId == R.id.action_media) {
-            showMediaDialog()
-            return true
-        }
         if (item.itemId == R.id.action_favorite) {
             val favorite = DeviceBook.toggleFavorite(device.address, deviceName ?: device.address)
             toast(if (favorite) getString(R.string.ui_added_to_favourites) else getString(R.string.ui_removed_from_favourites))
@@ -243,14 +238,6 @@ class DeviceActivity : AppCompatActivity() {
             .setView(ui.root)
             .setNegativeButton(getString(R.string.ui_close), null)
             .create()
-        ui.btnPrev.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "prev") }
-        ui.btnPlayPause.setOnClickListener {
-            sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pause")
-        }
-        ui.btnNext.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, "next") }
-        ui.btnVolDown.setOnClickListener { adjustVolume(AudioManager.ADJUST_LOWER, "vol-") }
-        ui.btnVolUp.setOnClickListener { adjustVolume(AudioManager.ADJUST_RAISE, "vol+") }
-        ui.btnMute.setOnClickListener { adjustVolume(AudioManager.ADJUST_MUTE, "mute") }
         ui.btnVcsDown.setOnClickListener { writeVcs(0x00, "down") }
         ui.btnVcsUp.setOnClickListener { writeVcs(0x01, "up") }
         ui.btnMcsPlay.setOnClickListener { writeMcs(0x01, "play") }
@@ -259,19 +246,6 @@ class DeviceActivity : AppCompatActivity() {
         ui.btnWriteText.setOnClickListener { writeTextToCharacteristic() }
         dialog.setOnDismissListener { mediaUi = null }
         dialog.show()
-    }
-
-    private fun sendMediaKey(keyCode: Int, label: String) {
-        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        mediaStatus(getString(R.string.ui_media_key_sent_avrcp_active_player, label))
-    }
-
-    private fun adjustVolume(direction: Int, label: String) {
-        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
-        mediaStatus(getString(R.string.ui_volume, label))
     }
 
     private fun writeVcs(opcode: Int, label: String) {
@@ -647,6 +621,148 @@ class DeviceActivity : AppCompatActivity() {
         }
     }
 
+    private fun chooseWritableCharacteristic() {
+        if (!connected) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val writable = services.flatMap { it.characteristics }.filter { hasWrite(it) }
+        if (writable.isEmpty()) {
+            toast(getString(R.string.ui_no_writable_characteristics))
+            return
+        }
+        val labels = writable.map { Knowledge.characteristicLabel(it.uuid) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_select_a_characteristic))
+            .setItems(labels) { _, which -> showWriteDialog(writable[which]) }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun showWriteAllDialog() {
+        if (!connected) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_write_all_title))
+            .setMessage(getString(R.string.ui_write_all_message))
+            .setPositiveButton(getString(R.string.ui_write_all_clear)) { _, _ -> confirmClearAll() }
+            .setNeutralButton(getString(R.string.ui_write_all_restore)) { _, _ -> restoreBackup() }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun confirmClearAll() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_write_confirm_title))
+            .setMessage(getString(R.string.ui_write_confirm))
+            .setPositiveButton(getString(R.string.ui_continue)) { _, _ -> clearAllWritable() }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun clearAllWritable() {
+        val gatt = client ?: return
+        val writable = services.flatMap { it.characteristics }.filter { hasWrite(it) }
+        if (writable.isEmpty()) {
+            toast(getString(R.string.ui_no_writable_characteristics))
+            return
+        }
+        lifecycleScope.launch {
+            binding.devStatus.text = getString(R.string.ui_reading_all)
+            var read = 0
+            var backedUp = 0
+            for (ch in services.flatMap { it.characteristics }) {
+                if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) continue
+                if (read >= 80) break
+                read++
+                val result = gatt.read(ch)
+                if (result.ok) {
+                    result.value?.let {
+                        backupValues[backupKey(ch)] = it.copyOf()
+                        backedUp++
+                    }
+                }
+            }
+            EventLog.info("WRITE", getString(R.string.ui_backup_saved, backedUp))
+
+            var ok = 0
+            var failed = 0
+            for (ch in writable) {
+                val result = gatt.write(ch, ByteArray(0), true)
+                if (result.ok) {
+                    ok++
+                } else {
+                    failed++
+                    EventLog.warn(
+                        "WRITE",
+                        "${ch.uuid}: ${GattStatus.describe(result.status)}"
+                    )
+                }
+            }
+            if (!isFinishing && !isDestroyed) {
+                binding.devStatus.text = getString(R.string.ui_write_all_done, ok, failed)
+                showBatteryInfo(
+                    getString(R.string.ui_write_all_title),
+                    getString(R.string.ui_write_all_done, ok, failed)
+                )
+            }
+        }
+    }
+
+    private fun restoreBackup() {
+        if (backupValues.isEmpty()) {
+            toast(getString(R.string.ui_restore_nothing))
+            return
+        }
+        val gatt = client ?: run {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        lifecycleScope.launch {
+            val all = services.flatMap { it.characteristics }
+            var ok = 0
+            var failed = 0
+            backupValues.forEach { (key, value) ->
+                val ch = all.firstOrNull { backupKey(it) == key } ?: return@forEach
+                val result = gatt.write(ch, value, true)
+                if (result.ok) {
+                    ok++
+                } else {
+                    failed++
+                    EventLog.warn(
+                        "WRITE",
+                        "${ch.uuid}: ${GattStatus.describe(result.status)}"
+                    )
+                }
+            }
+            if (!isFinishing && !isDestroyed) {
+                binding.devStatus.text = getString(R.string.ui_restore_done, ok, failed)
+                showBatteryInfo(
+                    getString(R.string.ui_write_all_title),
+                    getString(R.string.ui_restore_done, ok, failed)
+                )
+            }
+        }
+    }
+
+    private fun hasWrite(ch: BluetoothGattCharacteristic): Boolean =
+        ch.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+            BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+
+    private fun backupKey(ch: BluetoothGattCharacteristic): String =
+        "${ch.service.uuid}:${ch.uuid}"
+
+    private suspend fun backupCharacteristic(ch: BluetoothGattCharacteristic) {
+        if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) return
+        val gatt = client ?: return
+        val result = gatt.read(ch)
+        if (result.ok) {
+            result.value?.let { backupValues[backupKey(ch)] = it.copyOf() }
+        }
+    }
+
     private fun showWriteDialog(ch: BluetoothGattCharacteristic) {
         val dialogBinding = DialogWriteBinding.inflate(layoutInflater)
         val dialog = AlertDialog.Builder(this)
@@ -679,6 +795,7 @@ class DeviceActivity : AppCompatActivity() {
     ) {
         val gatt = client ?: return
         lifecycleScope.launch {
+            backupCharacteristic(ch)
             val result = gatt.write(ch, value, withResponse)
             if (result.ok) {
                 binding.devStatus.text = "WRITE: ${Hex.format(value)}"

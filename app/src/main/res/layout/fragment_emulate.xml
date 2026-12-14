@@ -14,7 +14,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Телефон транслирует выбранный рекламный пакет (как маяк). Выберите готовый тип или введите свой, затем нажмите «Отправить пакет» — он идёт 30 секунд и гаснет сам.\n\nManufacturer Data — первые 2 байта company ID (4C 00 = Apple) и данные. Service Data — UUID: HEX. Ограничения: Local Name Android не подменяет, пакет не больше 31 байта."
+            android:text="@string/ui_emulate_help"
             android:textSize="12sp" />
 
         <Spinner
@@ -38,7 +38,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Темп, мс (мин 120):"
+                android:text="@string/ui_tempo_ms"
                 android:textSize="11sp" />
 
             <EditText
@@ -58,7 +58,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Manufacturer Data (company ID + данные, HEX)"
+            android:text="@string/ui_mfg_label"
             android:textSize="11sp" />
 
         <EditText
@@ -75,7 +75,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Service UUID (16 бит, например 180F, или 128 бит)"
+            android:text="@string/ui_service_uuid_label"
             android:textSize="11sp" />
 
         <EditText
@@ -91,7 +91,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Service Data (UUID: HEX, необязательно)"
+            android:text="@string/ui_service_data_label"
             android:textSize="11sp" />
 
         <EditText
@@ -114,7 +114,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Отправить пакет" />
+                android:text="@string/ui_send_packet" />
 
             <Button
                 android:id="@+id/emulateStop"
@@ -130,7 +130,7 @@
             android:id="@+id/emulateStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Реклама не запущена."
+            android:text="@string/ui_adv_not_started"
             android:textSize="12sp" />
 
         <View
@@ -150,7 +150,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Клиент пишет в RX (6E400002-…), сервер уведомляет через TX (6E400003-…)."
+            android:text="@string/ui_nus_desc"
             android:textSize="12sp" />
 
         <LinearLayout
@@ -162,7 +162,7 @@
                 android:id="@+id/nusStart"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Запустить сервер" />
+                android:text="@string/ui_start_server" />
 
             <Button
                 android:id="@+id/nusStop"
@@ -170,14 +170,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:enabled="false"
-                android:text="Остановить" />
+                android:text="@string/ui_stop" />
         </LinearLayout>
 
         <EditText
             android:id="@+id/nusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Текст уведомления"
+            android:hint="@string/ui_notification_text"
             android:importantForAutofill="no"
             android:inputType="text" />
 
@@ -185,13 +185,13 @@
             android:id="@+id/nusSend"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Отправить в TX" />
+            android:text="@string/ui_send_tx" />
 
         <TextView
             android:id="@+id/nusStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Сервер не запущен."
+            android:text="@string/ui_server_not_started"
             android:textSize="12sp" />
 
     </LinearLayout>

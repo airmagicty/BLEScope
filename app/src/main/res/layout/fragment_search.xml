@@ -84,7 +84,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="RSSI ≥"
+            android:text="@string/ui_rssi_ge"
             android:textSize="12sp" />
 
         <SeekBar
@@ -156,7 +156,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="BR/EDR"
+            android:text="@string/ui_br_edr"
             android:textSize="12sp" />
     </LinearLayout>
 
