@@ -29,7 +29,7 @@ class ScanAdapter(
         val device = items[position]
         val b = holder.binding
         b.deviceName.text = device.label
-        b.deviceIcon.setImageResource(iconFor(device))
+        b.deviceIcon.setImageResource(iconFor(b.root.context, device))
         b.deviceAddress.text = device.address
         b.deviceSummary.text = device.summary
         b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
@@ -85,24 +85,31 @@ class ScanAdapter(
         else -> ContextCompat.getColor(context, R.color.rssi_weak)
     }
 
-    private fun iconFor(device: DeviceUi): Int {
-        val cyber = Prefs.theme == 3
-        if (device.isApple) return R.drawable.ic_apple
-        if (device.isWindows) return R.drawable.ic_windows
-        return when (device.kind) {
-            Knowledge.DeviceKind.HEADPHONES ->
-                if (cyber) R.drawable.tex_ic_headphones else R.drawable.ic_headphones
-            Knowledge.DeviceKind.SPEAKER ->
-                if (cyber) R.drawable.tex_ic_speaker else R.drawable.ic_speaker
-            Knowledge.DeviceKind.HID ->
-                if (cyber) R.drawable.tex_ic_hid else R.drawable.ic_hid
-            Knowledge.DeviceKind.WATCH ->
-                if (cyber) R.drawable.tex_ic_watch else R.drawable.ic_watch
-            Knowledge.DeviceKind.TRACKER ->
-                if (cyber) R.drawable.tex_ic_tracker else R.drawable.ic_tracker
-            Knowledge.DeviceKind.COMPUTER -> R.drawable.ic_computer
-            Knowledge.DeviceKind.PHONE -> R.drawable.ic_phone
-            else -> if (cyber) R.drawable.tex_ic_device else R.drawable.ic_device
+    private val textureIds = mutableMapOf<Int, Int>()
+
+    private fun iconFor(context: Context, device: DeviceUi): Int {
+        val vector = when {
+            device.isApple -> R.drawable.ic_apple
+            device.isWindows -> R.drawable.ic_windows
+            else -> when (device.kind) {
+                Knowledge.DeviceKind.HEADPHONES -> R.drawable.ic_headphones
+                Knowledge.DeviceKind.SPEAKER -> R.drawable.ic_speaker
+                Knowledge.DeviceKind.HID -> R.drawable.ic_hid
+                Knowledge.DeviceKind.WATCH -> R.drawable.ic_watch
+                Knowledge.DeviceKind.TRACKER -> R.drawable.ic_tracker
+                Knowledge.DeviceKind.COMPUTER -> R.drawable.ic_computer
+                Knowledge.DeviceKind.PHONE -> R.drawable.ic_phone
+                else -> R.drawable.ic_device
+            }
+        }
+        if (Prefs.theme != 3) return vector
+        // Textures are optional. Resolve each resource only once per adapter.
+        return textureIds.getOrPut(vector) {
+            val res = context.resources
+            val name = "tex_" + res.getResourceEntryName(vector)
+            val texture = res.getIdentifier(name + "_v26", "drawable", context.packageName)
+            if (texture != 0) texture
+            else res.getIdentifier(name, "drawable", context.packageName).takeIf { it != 0 } ?: vector
         }
     }
 }
