@@ -6,4 +6,8 @@
         android:icon="@drawable/ic_star_border"
         android:title="@string/ui_add_to_favourites"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_audit"
+        android:title="@string/ui_audit"
+        app:showAsAction="never" />
 </menu>

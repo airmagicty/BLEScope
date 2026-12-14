@@ -37,11 +37,13 @@ import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.ble.GattClient
 import com.athanas.blescope.ble.Hex
+import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.databinding.FragmentSearchBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.DeviceBook
+import com.athanas.blescope.settings.TrackingStore
 import com.athanas.blescope.ble.Knowledge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
@@ -390,6 +392,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         } else {
             existing.mergeFrom(fresh)
         }
+        target.trackingCount = TrackingStore.observe(
+            address, fresh.raw ?: target.raw, fresh.label
+        )
         val instant = Distance.meters(target.rssi, Prefs.txPower)
         target.distance = if (target.distance <= 0.0) instant else target.distance * 0.7 + instant * 0.3
         target.trend = instant - target.distance
@@ -507,22 +512,60 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             val manager = requireContext().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
             manager.adapter.getRemoteDevice(device.address)
         }.getOrNull()
+        val message = getString(R.string.ui_classic_device_br_edr_n, device.address) +
+            getString(R.string.ui_classic_gatt_hint) +
+            getString(R.string.ui_classic_pairing_hint) +
+            (device.analysis?.let { "\n$it" } ?: "")
+        val options = arrayOf(
+            getString(R.string.ui_pair),
+            getString(R.string.ui_sdp_services),
+            getString(R.string.ui_settings),
+            getString(R.string.ui_close)
+        )
         AlertDialog.Builder(requireContext())
             .setTitle(device.label)
-            .setMessage(
-                getString(R.string.ui_classic_device_br_edr_n, device.address) +
-                    getString(R.string.ui_classic_gatt_hint) +
-                    getString(R.string.ui_classic_pairing_hint)
-            )
-            .setPositiveButton(getString(R.string.ui_pair)) { _, _ ->
-                val ok = runCatching { remote?.createBond() }.getOrNull() == true
-                toast(if (ok) getString(R.string.ui_pairing_requested) else getString(R.string.ui_pairing_request_failed))
+            .setMessage(message)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        val ok = runCatching { remote?.createBond() }.getOrNull() == true
+                        toast(
+                            if (ok) getString(R.string.ui_pairing_requested)
+                            else getString(R.string.ui_pairing_request_failed)
+                        )
+                    }
+                    1 -> querySdp(device, remote)
+                    2 -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    else -> Unit
+                }
             }
-            .setNeutralButton(getString(R.string.ui_settings)) { _, _ ->
-                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            }
-            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
+    }
+
+    private fun querySdp(device: DeviceUi, remote: BluetoothDevice?) {
+        if (remote == null) {
+            toast(getString(R.string.ui_pairing_request_failed))
+            return
+        }
+        val started = runCatching { remote.fetchUuidsWithSdp() }.getOrDefault(false)
+        if (!started) {
+            toast(getString(R.string.ui_sdp_failed))
+            return
+        }
+        toast(getString(R.string.ui_sdp_querying))
+        EventLog.info("SDP", "запрос SDP для ${device.address}")
+        uiHandler.postDelayed({
+            val uuids = runCatching { remote.uuids }.getOrNull()
+            val text = if (uuids.isNullOrEmpty()) {
+                getString(R.string.ui_sdp_none)
+            } else {
+                "SDP: " + uuids.joinToString(", ") { BleUuids.short(it.uuid) }
+            }
+            known[device.address]?.analysis = text
+            EventLog.info("SDP", "${device.label}: $text")
+            rebuild()
+            toast(text)
+        }, 2500)
     }
 
     private fun startCalibration() {

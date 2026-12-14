@@ -1,12 +1,16 @@
 package com.athanas.blescope.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.text.InputType
 import android.graphics.Typeface
@@ -43,11 +47,18 @@ import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.DeviceBook
 import com.athanas.blescope.settings.ThemeManager
+import com.athanas.blescope.settings.TrackingStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import org.json.JSONObject
 
+@SuppressLint("MissingPermission")
 class DeviceActivity : AppCompatActivity() {
 
     companion object {
@@ -80,6 +91,33 @@ class DeviceActivity : AppCompatActivity() {
     private val findings = ArrayList<VulnScanner.Finding>()
     private var mediaUi: DialogMediaBinding? = null
     private val backupValues = LinkedHashMap<String, ByteArray>()
+    private var lastAuditReport: LinkedHashMap<String, String>? = null
+    private var lastPairingVariant: Int? = null
+    private val bondReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val target = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                ?: return
+            if (target.address != device.address) return
+            when (intent.action) {
+                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                    val state = intent.getIntExtra(
+                        BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE
+                    )
+                    val previous = intent.getIntExtra(
+                        BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1
+                    )
+                    val text = "bond ${bondStateLabel(previous)} -> ${bondStateLabel(state)}"
+                    EventLog.info("BOND", text)
+                    binding.devStatus.text = text
+                }
+                BluetoothDevice.ACTION_PAIRING_REQUEST -> {
+                    val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
+                    lastPairingVariant = variant
+                    EventLog.info("BOND", "pairing request variant=$variant")
+                }
+            }
+        }
+    }
     private var vulnJob: Job? = null
     private var scriptJob: Job? = null
     private var cloneServer: CloneServer? = null
@@ -102,6 +140,15 @@ class DeviceActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDeviceBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ContextCompat.registerReceiver(
+            this,
+            bondReceiver,
+            IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
+            },
+            ContextCompat.RECEIVER_EXPORTED
+        )
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
@@ -185,6 +232,10 @@ class DeviceActivity : AppCompatActivity() {
             toast(if (favorite) getString(R.string.ui_added_to_favourites) else getString(R.string.ui_removed_from_favourites))
             EventLog.info("BOOK", getString(R.string.ui_favourite, device.address, favorite))
             invalidateOptionsMenu()
+            return true
+        }
+        if (item.itemId == R.id.action_audit) {
+            showAuditMenu()
             return true
         }
         return super.onOptionsItemSelected(item)
@@ -680,6 +731,315 @@ class DeviceActivity : AppCompatActivity() {
         }
     }
 
+    private fun showAuditMenu() {
+        val items = arrayOf(
+            getString(R.string.ui_audit_run),
+            getString(R.string.ui_audit_bond),
+            getString(R.string.ui_audit_link),
+            getString(R.string.ui_audit_tracking),
+            getString(R.string.ui_audit_cve),
+            getString(R.string.ui_audit_export)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_audit))
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> confirmAudit()
+                    1 -> showBondInfo()
+                    2 -> showLinkOptions()
+                    3 -> showTrackingInfo()
+                    4 -> showCveInfo()
+                    5 -> showLastAudit()
+                }
+            }
+            .setNegativeButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun confirmAudit() {
+        if (!connected || client == null) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_audit_run))
+            .setMessage(getString(R.string.ui_audit_confirm))
+            .setPositiveButton(getString(R.string.ui_continue)) { _, _ ->
+                client?.let { performAudit(it) }
+            }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun showLastAudit() {
+        val report = lastAuditReport
+        if (report == null) {
+            toast(getString(R.string.ui_audit_nothing))
+            return
+        }
+        showAuditReport(report)
+    }
+
+    private fun showAuditReport(report: Map<String, String>) {
+        val text = report.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+        showBatteryInfo(getString(R.string.ui_audit), text)
+    }
+
+    private fun bondStateLabel(state: Int): String = getString(
+        when (state) {
+            BluetoothDevice.BOND_BONDED -> R.string.ui_bond_bonded
+            BluetoothDevice.BOND_BONDING -> R.string.ui_bond_bonding
+            else -> R.string.ui_bond_none
+        }
+    )
+
+    private fun showBondInfo() {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_audit_bond))
+            .setMessage(
+                getString(R.string.ui_bond_state, bondStateLabel(device.bondState)) +
+                    "\n\n" + getString(R.string.ui_bond_hint)
+            )
+            .setPositiveButton(getString(R.string.ui_pair)) { _, _ ->
+                val ok = runCatching { device.createBond() }.getOrDefault(false)
+                toast(
+                    if (ok) getString(R.string.ui_pairing_requested)
+                    else getString(R.string.ui_pairing_request_failed)
+                )
+                EventLog.info("BOND", "createBond=$ok, state=${bondStateLabel(device.bondState)}")
+            }
+            .setNegativeButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun showLinkOptions() {
+        val items = arrayOf(
+            getString(R.string.ui_link_mtu),
+            getString(R.string.ui_link_phy),
+            getString(R.string.ui_link_priority)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_link_title))
+            .setItems(items) { _, which ->
+                val gatt = client ?: return@setItems
+                when (which) {
+                    0 -> lifecycleScope.launch {
+                        val mtu = gatt.requestMtu(247)
+                        val text = if (mtu != null && mtu > 0) {
+                            getString(R.string.ui_mtu_result, mtu)
+                        } else {
+                            getString(R.string.ui_link_unsupported)
+                        }
+                        toast(text)
+                        EventLog.info("LINK", text)
+                        binding.devStatus.text = text
+                    }
+                    1 -> {
+                        val ok = gatt.setPreferredPhy(
+                            BluetoothDevice.PHY_LE_2M_MASK,
+                            BluetoothDevice.PHY_LE_2M_MASK,
+                            BluetoothDevice.PHY_OPTION_NO_PREFERRED
+                        )
+                        val text = getString(
+                            R.string.ui_phy_result,
+                            if (ok) "2M" else getString(R.string.ui_link_unsupported)
+                        )
+                        toast(text)
+                        EventLog.info("LINK", text)
+                    }
+                    2 -> {
+                        val ok = gatt.requestConnectionPriority(
+                            android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH
+                        )
+                        val text = if (ok) getString(R.string.ui_priority_result)
+                        else getString(R.string.ui_link_unsupported)
+                        toast(text)
+                        EventLog.info("LINK", text)
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun showTrackingInfo() {
+        val tracks = TrackingStore.trackingTracks()
+        val body = if (tracks.isEmpty()) {
+            getString(R.string.ui_tracking_none)
+        } else {
+            tracks.take(8).joinToString("\n\n") { track ->
+                getString(
+                    R.string.ui_tracking_found,
+                    track.addresses.size,
+                    track.addresses.joinToString(", ")
+                ) + "\n" + track.rawHex.take(64)
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_tracking_title))
+            .setMessage(body + "\n\n" + getString(R.string.ui_tracking_hint))
+            .setPositiveButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun showCveInfo() {
+        val patch = Build.VERSION.SECURITY_PATCH.ifBlank { "?" }
+        val status = if (patch != "?" && patch >= "2023-12-05") {
+            getString(R.string.ui_cve_ok)
+        } else {
+            getString(R.string.ui_cve_old)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_cve_title))
+            .setMessage(
+                getString(R.string.ui_cve_patch, patch) +
+                    "\n\n" + status + "\n\n" + getString(R.string.ui_cve_note)
+            )
+            .setPositiveButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun performAudit(gatt: GattClient) {
+        lifecycleScope.launch {
+            binding.devStatus.text = getString(R.string.ui_audit_running)
+            val report = LinkedHashMap<String, String>()
+            val chars = services.flatMap { it.characteristics }
+            val readable = chars.filter {
+                it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+            }
+            val writable = chars.filter { hasWrite(it) }
+            val notifyCount = chars.count {
+                it.properties and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or
+                    BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
+            }
+            val patch = Build.VERSION.SECURITY_PATCH.ifBlank { "?" }
+            report[getString(R.string.ui_audit_bond_label)] = bondStateLabel(device.bondState)
+            lastPairingVariant?.let {
+                report[getString(R.string.ui_audit_pairing_label)] =
+                    getString(R.string.ui_pairing_variant, it)
+            }
+            report[getString(R.string.ui_audit_patch_label)] = patch
+            report[getString(R.string.ui_audit_counts_label)] = getString(
+                R.string.ui_audit_counts_value, chars.size, readable.size, writable.size, notifyCount
+            )
+
+            val backup = LinkedHashMap<String, ByteArray>()
+            var readOk = 0
+            var readFail = 0
+            for (ch in readable.take(80)) {
+                val result = gatt.read(ch)
+                if (result.ok) {
+                    readOk++
+                    result.value?.let {
+                        backup[backupKey(ch)] = it.copyOf()
+                        backupValues[backupKey(ch)] = it.copyOf()
+                    }
+                } else {
+                    readFail++
+                }
+            }
+            report[getString(R.string.ui_audit_read_label)] =
+                getString(R.string.ui_audit_read_value, readOk, readFail)
+
+            var writeOk = 0
+            var writeFail = 0
+            var readbackOk = 0
+            var readbackDiff = 0
+            for (ch in writable.take(40)) {
+                val write = gatt.write(ch, ByteArray(0), true)
+                if (write.ok) {
+                    writeOk++
+                    if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0) {
+                        val read = gatt.read(ch)
+                        if (read.ok && read.value?.isEmpty() == true) readbackOk++ else readbackDiff++
+                    }
+                } else {
+                    writeFail++
+                }
+            }
+            report[getString(R.string.ui_audit_write_label)] =
+                getString(R.string.ui_audit_write_value, writeOk, writeFail)
+            report[getString(R.string.ui_audit_readback_label)] =
+                getString(R.string.ui_audit_readback_value, readbackOk, readbackDiff)
+
+            var restoreOk = 0
+            var restoreFail = 0
+            var verifyOk = 0
+            var verifyFail = 0
+            for ((key, value) in backup) {
+                val ch = chars.firstOrNull { backupKey(it) == key } ?: continue
+                if (!hasWrite(ch)) continue
+                val write = gatt.write(ch, value, true)
+                if (write.ok) {
+                    restoreOk++
+                    if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0) {
+                        val read = gatt.read(ch)
+                        if (read.ok && read.value?.contentEquals(value) == true) verifyOk++ else verifyFail++
+                    }
+                } else {
+                    restoreFail++
+                }
+            }
+            report[getString(R.string.ui_audit_restore_label)] =
+                getString(R.string.ui_audit_restore_value, restoreOk, restoreFail)
+            report[getString(R.string.ui_audit_verify_label)] =
+                getString(R.string.ui_audit_verify_value, verifyOk, verifyFail)
+
+            val replayKey = backup.keys.firstOrNull { key ->
+                chars.any { backupKey(it) == key && hasWrite(it) }
+            }
+            if (replayKey != null) {
+                val ch = chars.first { backupKey(it) == replayKey }
+                val value = backup.getValue(replayKey)
+                var accepted = 0
+                repeat(2) { if (gatt.write(ch, value, true).ok) accepted++ }
+                report[getString(R.string.ui_audit_replay_label)] =
+                    getString(R.string.ui_audit_replay_value, accepted)
+            }
+
+            val track = TrackingStore.trackFor(device.address)
+            report[getString(R.string.ui_audit_tracking_label)] = if (track != null) {
+                getString(R.string.ui_audit_tracking_value, track.addresses.size)
+            } else {
+                "—"
+            }
+            report[getString(R.string.ui_audit_cve_label)] =
+                if (patch != "?" && patch >= "2023-12-05") getString(R.string.ui_cve_ok)
+                else getString(R.string.ui_cve_old)
+            report[getString(R.string.ui_audit_report_label)] = exportAudit(report)
+            lastAuditReport = report
+            EventLog.info(
+                "AUDIT",
+                report.entries.joinToString("; ") { "${it.key}=${it.value}" }
+            )
+            if (!isFinishing && !isDestroyed) {
+                binding.devStatus.text = getString(R.string.ui_audit_done)
+                adapter.rows = buildRows()
+                showAuditReport(report)
+            }
+        }
+    }
+
+    private fun exportAudit(report: Map<String, String>): String {
+        val dir = File(getExternalFilesDir(null), "audit").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val base = "audit-${device.address.replace(':', '-')}-$stamp"
+        val csv = File(dir, "$base.csv")
+        csv.writeText(buildString {
+            appendLine("field,value")
+            report.forEach { (key, value) ->
+                appendLine(
+                    "\"${key.replace("\"", "\"\"")}\",\"${value.replace("\"", "\"\"")}\""
+                )
+            }
+        })
+        val json = File(dir, "$base.json")
+        val obj = JSONObject()
+        report.forEach { (key, value) -> obj.put(key, value) }
+        json.writeText(obj.toString(2))
+        return "${csv.absolutePath}; ${json.absolutePath}"
+    }
+
     private fun chooseWritableCharacteristic() {
         if (!connected) {
             toast(getString(R.string.ui_connect_first))
@@ -1033,6 +1393,7 @@ class DeviceActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         AppControl.unregister("device")
+        runCatching { unregisterReceiver(bondReceiver) }
         stopClone()
         vulnJob?.cancel()
         scriptJob?.cancel()

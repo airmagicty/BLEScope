@@ -26,7 +26,7 @@ Battery comes from characteristic 2A19 in the Battery service (180F). If it is a
 The device either applies the value (sound, volume, mode) or refuses with a status code in the journal. Dangerous writes: DFU/firmware update, factory reset, undocumented vendor commands. Start with reads and standard characteristics, check the journal after every write.<br/><br/>
 
 <font color="#00E5FF"><b>APPLE AND OTHERS</b></font><br/>
-AirPods: advertising/Continuity is visible, Fast Pair is not (Apple’s own protocol), GATT control is closed and encrypted. Media keys and volume work via system AVRCP. Text alerts require a device-side text service.<br/><br/>
+AirPods: advertising/Continuity is visible, Fast Pair is not (Apple’s own protocol), GATT control is closed and encrypted. BLE media/volume is not available (AirPods do not expose VCS/MCS); system media keys were removed. Text alerts require a device-side text service.<br/><br/>
 <font color="#FF2A6D"><b>Your own devices and test bench only. The app does not jam radios or intercept third-party traffic.</b></font>
 ]]></string>
 </resources>

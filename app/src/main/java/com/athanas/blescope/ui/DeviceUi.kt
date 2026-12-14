@@ -19,7 +19,8 @@ class DeviceUi(
     var trend: Double = 0.0,
     val classic: Boolean = false,
     val connectable: Boolean = true,
-    var analysis: String? = null
+    var analysis: String? = null,
+    var trackingCount: Int = 0
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"
@@ -55,6 +56,7 @@ class DeviceUi(
             entries.firstOrNull { it.type == 0x0A }?.let { parts += it.decoded }
             if (!connectable) parts += "no-connect"
             analysis?.let { parts += it }
+            if (trackingCount > 1) parts += "track: $trackingCount addr"
             if (parts.isEmpty()) parts += "AD: ${entries.size}"
             return parts.joinToString(" · ")
         }
@@ -77,6 +79,7 @@ class DeviceUi(
             }
         }
         if (added) entries = merged
+        trackingCount = maxOf(trackingCount, fresh.trackingCount)
     }
 
     companion object {

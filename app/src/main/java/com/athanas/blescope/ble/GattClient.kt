@@ -38,6 +38,7 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
     @Volatile private var connectWaiter: CompletableDeferred<Boolean>? = null
     @Volatile private var discoverWaiter: CompletableDeferred<Boolean>? = null
     @Volatile private var opWaiter: CompletableDeferred<OpResult>? = null
+    @Volatile private var mtuWaiter: CompletableDeferred<Int>? = null
 
     val services: List<BluetoothGattService>
         get() = gatt?.services.orEmpty()
@@ -74,6 +75,35 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
         val ok = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: false
         discoverWaiter = null
         return if (ok) g.services else null
+    }
+
+    /** Запрос MTU (Android 14+ возвращает код через callback). */
+    @SuppressLint("MissingPermission")
+    suspend fun requestMtu(mtu: Int, timeoutMs: Long = 5000): Int? {
+        val g = gatt ?: return null
+        val waiter = CompletableDeferred<Int>()
+        mtuWaiter = waiter
+        if (!runCatching { g.requestMtu(mtu) }.getOrDefault(false)) {
+            mtuWaiter = null
+            return null
+        }
+        return withTimeoutOrNull(timeoutMs) { waiter.await() }.also { mtuWaiter = null }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun requestConnectionPriority(priority: Int): Boolean {
+        val g = gatt ?: return false
+        return runCatching { g.requestConnectionPriority(priority) }.getOrDefault(false)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun setPreferredPhy(txPhy: Int, rxPhy: Int, options: Int): Boolean {
+        val g = gatt ?: return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return runCatching {
+            g.setPreferredPhy(txPhy, rxPhy, options)
+            true
+        }.getOrDefault(false)
     }
 
     @SuppressLint("MissingPermission")
@@ -212,6 +242,15 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
             "обнаружение сервисов: ${GattStatus.describe(status)}, найдено ${g.services.size}"
         )
         discoverWaiter?.complete(status == BluetoothGatt.GATT_SUCCESS)
+    }
+
+    override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+        super.onMtuChanged(g, mtu, status)
+        if (status == BluetoothGatt.GATT_SUCCESS) {
+            mtuWaiter?.complete(mtu)
+        } else {
+            mtuWaiter?.complete(-1)
+        }
     }
 
     @Deprecated("API level 33 replaced this callback")

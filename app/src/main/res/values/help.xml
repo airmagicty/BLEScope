@@ -5,19 +5,28 @@
 Use BLEScope on your own devices and test benches. It is not a jamming or interception tool.<br/><br/>
 
 <b>SEARCH</b><br/>
-List and map show the same devices and switch with one tap (the choice is remembered). Filters: name/address, named-only, device type (headphones, watches, trackers), RSSI. «BR/EDR» starts classic Bluetooth discovery (speakers, old headsets); tap a classic row to request pairing. Tap a BLE row or map marker to open device control. Distance is an RSSI estimate (±50%); pinch zooms the map, double tap resets to 30 m. Calibration: keep the phone 1 m from the beacon for 10 s.<br/><br/>
+List and map show the same devices and switch with one tap (the choice is remembered). Filters: name/address, named-only, device type, RSSI. «BR/EDR» starts classic Bluetooth discovery; tap a classic row to request pairing or run SDP service discovery. Tap a BLE row or map marker to open device control. Distance is an RSSI estimate (±50%); pinch zooms the map, double tap resets to 30 m. Calibration keeps the phone 1 m from the beacon for 10 s.<br/><br/>
+
+<b>AUTO-ANALYZE</b><br/>
+The «Auto-analyze» button in Search scans for 5 seconds if needed, then connects to up to 8 devices one by one, discovers services and shows counts of services, characteristics, readable and writable characteristics in each device card. Press again to stop.<br/><br/>
+
+<b>TRILATERATION (2–3 POINTS)</b><br/>
+Enable it in Settings → Experimental features, then open it from Search or Settings. Select a device, capture Point A, move the phone a known distance and capture B; add C for a unique result. Enter AB/AC distances and angles (degrees from the X axis, counter-clockwise), then «Recalculate map». Two points give two mirrored candidates; three points give a least-squares solution. RSSI-based distances are approximate.<br/><br/>
 
 <b>ATTACK</b><br/>
-Saved profiles can be rotated with a custom dwell (default 800 ms, minimum 120 ms) — «Start spam», or clone one profile. A profile is saved from the device card («Save profile»); profiles without advertising data are stored by MAC. Everything is written to the journal.<br/><br/>
+Saved profiles can be rotated with a custom dwell (default 800 ms, minimum 120 ms) — «Start spam», or clone one profile. A profile is saved from the device card («Save profile»); profiles without advertising data are stored by MAC. Advertising packets are automatically fitted to the 31-byte legacy limit (Service Data → UUID → Manufacturer Data). Everything is written to the journal.<br/><br/>
 
 <b>EMULATION</b><br/>
-Choose a ready packet type (iBeacon, Proximity, Fast Pair, Eddystone, NUS) or enter your own; «Send packet» starts 30 s of advertising. «All templates» rotates them for 30 s with the chosen tempo. The second block is a Nordic UART GATT server (RX/TX).<br/><br/>
+Choose a ready packet type (iBeacon, Proximity, Fast Pair, Eddystone, NUS) or enter your own; «Send packet» advertises for 30 s. «All templates» rotates them for 30 s with the chosen tempo. Fast Pair/Proximity/NUS presets are advertised as connectable, like real devices. The second block is a Nordic UART GATT server (RX/TX).<br/><br/>
 
 <b>DEVICE</b><br/>
-GATT: read, write, Notify/Indicate, descriptors. «Auto check» reads everything without bonding and lists findings. «Scripts» run ready actions or your JSON with a result dialog. «Media & commands»: play/pause/next/prev and volume (AVRCP), BLE VCS/MCS if supported, and writing text to any writable characteristic.<br/><br/>
+GATT: read, write, Notify/Indicate, descriptors. The panel has buttons: Connect, Auto check, Scripts, Save profile, Clone, Battery, Media, Write to characteristic…, Write to all, and Check available functions. «Check available functions» enables only the buttons the device actually supports (2A19, VCS/MCS, writable characteristics). Write to characteristic… backs up the current value before writing; Write to all reads and saves every readable value, writes empty data to all writable characteristics, and can restore the saved values. The overflow menu contains Favorites and Audit.<br/><br/>
+
+<b>SECURITY AUDIT</b><br/>
+The overflow menu → «Security audit» offers: Full check run (guest read, empty write, read-back, restore and verification, replay, bond state, patch level, report to CSV/JSON in app storage); Pairing and bond (state and createBond request); Link settings (request MTU 247, PHY 2M, high connection priority); RPA and tracking; Security patch and CVE-2023-45866; Export last report. A full run temporarily changes writable characteristics and restores them; if the device disconnects mid-run, restoration may fail — check the journal.<br/><br/>
 
 <b>SETTINGS</b><br/>
-Theme (Default / Cyberpunk 2077), language (English / Russian / System), auto-start scan (off by default), named-only default, keep journal between launches (off by default), txPower calibration and the emergency stop button.<br/><br/>
+Theme (Default / Cyberpunk 2077), language (English / Russian / System), auto-start scan (off by default), named-only default, keep journal between launches (off by default), txPower calibration, Experimental features (trilateration) and the emergency stop button.<br/><br/>
 
 <b>JOURNAL</b><br/>
 Events with DEBUG/INFO/WARN/ERROR levels and stack traces, written to disk as JSONL; export TXT or JSONL. Crashes are logged as CRASH.<br/><br/>
@@ -25,15 +34,22 @@ Events with DEBUG/INFO/WARN/ERROR levels and stack traces, written to disk as JS
 <b>QUICK ACCESS</b><br/>
 The star in the toolbar opens favourites and recent devices; picking one connects immediately. The star in the device card adds/removes it.<br/><br/>
 
-<b>APPLE</b><br/>
-AirPods use a closed protocol: advertising/Continuity is visible, GATT control is not; media keys and volume work through AVRCP. Text alerts require a device-side text service.<br/><br/>
+<b>APPLE AND OTHER DEVICES</b><br/>
+AirPods use a closed protocol: advertising/Continuity is visible, GATT control is not. Text alerts need a device-side text service; conventional headphones do not expose one.<br/><br/>
 
 <b>GATT SERVER (NUS)</b><br/>
-Emulation → Start server turns the phone into a BLE peripheral with Nordic UART: RX 6E400002 (write) and TX 6E400003 (notify). Another phone or app (for example nRF Connect) scans, connects, writes to RX; the RX value appears in the journal, and the Send to TX button pushes text to subscribed clients. Use it to test your own client or demonstrate a peripheral without extra hardware.<br/><br/>
+Emulation → Start server turns the phone into a BLE peripheral with Nordic UART: RX 6E400002 (write) and TX 6E400003 (notify). Another phone or app (for example nRF Connect) scans, connects, writes to RX; the RX value appears in the journal, and Send to TX pushes text to subscribed clients.<br/><br/>
+
 <b>VOLUME / MEDIA</b><br/>
-BLE volume and player buttons work only when the device exposes LE Audio services VCS (0x1844) and MCS (0x1848). Classic headphones (Sony WH-1000XM4, most JBL/EDIFIER, AirPods) do not have them, so those buttons stay disabled or report “service not found”. System media keys were removed: they controlled only the phone.<br/><br/>
-<b>AUTO-ANALYZE AND TRILATERATION</b><br/>
-Auto-analyze in Search scans for 5 seconds if needed, then connects to up to 8 devices one by one and records services and characteristic counts. Trilateration is an experimental feature: enable it in Settings → Experimental features; capture points A/B/C, enter AB/AC distances and angles, and recalculate the map. Two points give two mirrored candidates; three give a unique least-squares result.<br/><br/>
-Developer: airmagicty.
+BLE volume and player buttons work only when the device exposes LE Audio services VCS (0x1844) and MCS (0x1848). Classic headphones (Sony WH-1000XM4, most JBL/EDIFIER, AirPods) do not have them. System media keys were removed: they controlled only the phone.<br/><br/>
+
+<b>RPA AND TRACKING</b><br/>
+BLEScope remembers the advertising payload (without the address). If the same payload appears on different addresses, the device card shows a track count and the audit dialog lists the linked addresses. This is a heuristic: Android does not expose IRK values or the address type to normal apps. Classic devices also expose SDP UUIDs for their profiles.<br/><br/>
+
+<b>HCI AND LIMITS</b><br/>
+The app journal is not an HCI log. For air-level analysis use the Android HCI snoop log on your own phone plus Wireshark, or btmon on Linux. The public Android API does not provide raw packet injection, sniffing of other connections, link-layer jamming, AoA/AoD or Bluetooth Channel Sounding; jamming and interference are out of scope.<br/><br/>
+
+<b>DEVELOPER</b><br/>
+airmagicty.<br/>
 ]]></string>
 </resources>
