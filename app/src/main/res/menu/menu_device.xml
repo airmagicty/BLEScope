@@ -11,4 +11,9 @@
         android:icon="@drawable/ic_media"
         android:title="Медиа и команды"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_battery"
+        android:icon="@drawable/ic_battery"
+        android:title="Заряд"
+        app:showAsAction="ifRoom" />
 </menu>

@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.athanas.blescope.R
 import com.athanas.blescope.ble.Distance
+import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.databinding.ItemDeviceBinding
 import java.util.Locale
 
@@ -27,6 +28,7 @@ class ScanAdapter(
         val device = items[position]
         val b = holder.binding
         b.deviceName.text = device.label
+        b.deviceIcon.setImageResource(iconFor(device.kind))
         b.deviceAddress.text = device.address
         b.deviceSummary.text = device.summary
         b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
@@ -80,5 +82,12 @@ class ScanAdapter(
         rssi >= -65 -> ContextCompat.getColor(context, R.color.rssi_strong)
         rssi >= -80 -> ContextCompat.getColor(context, R.color.rssi_medium)
         else -> ContextCompat.getColor(context, R.color.rssi_weak)
+    }
+
+    private fun iconFor(kind: Knowledge.DeviceKind): Int = when (kind) {
+        Knowledge.DeviceKind.HEADPHONES -> R.drawable.ic_headphones
+        Knowledge.DeviceKind.WATCH -> R.drawable.ic_watch
+        Knowledge.DeviceKind.TRACKER -> R.drawable.ic_tracker
+        else -> R.drawable.ic_device
     }
 }

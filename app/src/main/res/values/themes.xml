@@ -7,4 +7,19 @@
         <item name="colorOnPrimaryContainer">#00252B</item>
         <item name="colorSecondary">@color/brand_secondary</item>
     </style>
+
+    <style name="Theme.BLEScope.Cyber" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/cyber_primary</item>
+        <item name="colorOnPrimary">#001014</item>
+        <item name="colorPrimaryContainer">#00363D</item>
+        <item name="colorOnPrimaryContainer">#9CF7FF</item>
+        <item name="colorSecondary">@color/cyber_secondary</item>
+        <item name="colorOnSecondary">#2A0010</item>
+        <item name="colorSurface">@color/cyber_surface</item>
+        <item name="colorOnSurface">@color/cyber_on_surface</item>
+        <item name="android:colorBackground">@color/cyber_bg</item>
+        <item name="android:windowBackground">@drawable/cyber_bg</item>
+        <item name="android:statusBarColor">@color/cyber_bg</item>
+        <item name="android:navigationBarColor">@color/cyber_bg</item>
+    </style>
 </resources>

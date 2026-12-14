@@ -14,6 +14,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
+import com.athanas.blescope.ble.Knowledge
 
 /**
  * Полярная карта: кольца дальности и метки устройств.
@@ -31,7 +32,8 @@ class RadarView @JvmOverloads constructor(
         val address: String,
         val label: String,
         val distanceM: Double,
-        val trend: Double
+        val trend: Double,
+        val kind: Knowledge.DeviceKind = Knowledge.DeviceKind.OTHER
     )
 
     private var blips: List<Blip> = emptyList()
@@ -224,7 +226,18 @@ class RadarView @JvmOverloads constructor(
                     blip.trend > 0.4 -> " ↑"
                     else -> ""
                 }
-                canvas.drawText("${blip.label.take(14)}$arrow", x + 9f * density, y + 4f * density, textPaint)
+                val symbol = when (blip.kind) {
+                    Knowledge.DeviceKind.HEADPHONES -> "🎧"
+                    Knowledge.DeviceKind.WATCH -> "⌚"
+                    Knowledge.DeviceKind.TRACKER -> "📍"
+                    else -> "•"
+                }
+                canvas.drawText(
+                    "$symbol ${blip.label.take(13)}$arrow",
+                    x + 9f * density,
+                    y + 4f * density,
+                    textPaint
+                )
             }
         }
 

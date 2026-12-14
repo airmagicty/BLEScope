@@ -29,7 +29,13 @@ class ScriptRunner(
                 "read" -> {
                     val ch = find(step.uuid)
                     if (ch == null) {
-                        log("характеристика ${step.uuid} не найдена")
+                        log(
+                            if (step.uuid.equals("2A19", ignoreCase = true)) {
+                                "Battery Level (2A19) не найден: устройство не отдаёт заряд по GATT"
+                            } else {
+                                "характеристика ${step.uuid} не найдена"
+                            }
+                        )
                     } else {
                         val result = client.read(ch)
                         val value = result.value ?: ByteArray(0)

@@ -55,6 +55,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Тёмная" />
+
+                <RadioButton
+                    android:id="@+id/themeCyber"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Киберпанк (неон)" />
             </RadioGroup>
 
             <View

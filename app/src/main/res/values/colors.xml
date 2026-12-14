@@ -13,4 +13,9 @@
     <color name="sev_medium">#EF6C00</color>
     <color name="sev_low">#1565C0</color>
     <color name="sev_info">#607D8B</color>
+    <color name="cyber_bg">#05080B</color>
+    <color name="cyber_surface">#0B1218</color>
+    <color name="cyber_primary">#00E5FF</color>
+    <color name="cyber_secondary">#FF2A6D</color>
+    <color name="cyber_on_surface">#C9F8FF</color>
 </resources>

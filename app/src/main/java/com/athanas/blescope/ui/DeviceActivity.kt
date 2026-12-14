@@ -44,6 +44,7 @@ import com.athanas.blescope.databinding.DialogMediaBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.DeviceBook
+import com.athanas.blescope.settings.ThemeManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ class DeviceActivity : AppCompatActivity() {
         private val MCS_SERVICE: UUID = UUID.fromString("00001848-0000-1000-8000-00805f9b34fb")
         private val MCS_CONTROL_POINT: UUID =
             UUID.fromString("00002ba4-0000-1000-8000-00805f9b34fb")
+        private val BATTERY_LEVEL: UUID =
+            UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
     }
 
     private lateinit var binding: ActivityDeviceBinding
@@ -96,6 +99,7 @@ class DeviceActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityDeviceBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -166,6 +170,10 @@ class DeviceActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_battery) {
+            readBattery()
+            return true
+        }
         if (item.itemId == R.id.action_media) {
             showMediaDialog()
             return true
@@ -178,6 +186,53 @@ class DeviceActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun readBattery() {
+        if (!connected) {
+            toast("Сначала подключитесь")
+            return
+        }
+        val characteristic = services.flatMap { it.characteristics }
+            .firstOrNull { it.uuid == BATTERY_LEVEL }
+        if (characteristic == null) {
+            EventLog.warn(
+                "BATTERY",
+                "Battery Level (2A19) не найден",
+                details = "сервисов: ${services.size}; устройство не публикует заряд по GATT"
+            )
+            showBatteryInfo(
+                "Заряд недоступен",
+                "Устройство не публикует Battery Level (2A19) и сервис Battery (180F). " +
+                    "Например, Sony показывает заряд только в фирменном приложении. Причина записана в журнал."
+            )
+            return
+        }
+        val gatt = client ?: run {
+            toast("Нет соединения")
+            return
+        }
+        lifecycleScope.launch {
+            val result = gatt.read(characteristic)
+            val value = result.value
+            if (result.ok && value != null && value.isNotEmpty()) {
+                val level = value[0].toInt() and 0xFF
+                EventLog.info("BATTERY", "заряд: $level%", details = "2A19, ${value.size} байт")
+                showBatteryInfo("Заряд: $level%", "Прочитано из Battery Level (2A19).")
+            } else {
+                val reason = if (result.ok) "пустой ответ" else GattStatus.describe(result.status)
+                EventLog.warn("BATTERY", "заряд не получен: $reason")
+                showBatteryInfo("Заряд не получен", reason)
+            }
+        }
+    }
+
+    private fun showBatteryInfo(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("ОК", null)
+            .show()
     }
 
     private fun showMediaDialog() {
@@ -559,7 +614,11 @@ class DeviceActivity : AppCompatActivity() {
 
         val builder = AlertDialog.Builder(this)
             .setTitle(Knowledge.characteristicLabel(ch.uuid))
-        Knowledge.effect(ch.uuid)?.let { builder.setMessage(it) }
+        builder.setMessage(
+            Knowledge.effect(ch.uuid)
+                ?: "Свойства показывают, что разрешает устройство: READ/WRITE/NOTIFY. " +
+                    "Причина отказа при чтении или записи — в журнале."
+        )
         builder
             .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
                 actions[which].second()

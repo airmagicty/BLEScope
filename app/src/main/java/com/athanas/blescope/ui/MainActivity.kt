@@ -15,12 +15,14 @@ import com.athanas.blescope.R
 import com.athanas.blescope.databinding.ActivityMainBinding
 import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.DeviceBook
+import com.athanas.blescope.settings.ThemeManager
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -97,8 +99,33 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
+            popup.menu.add("Управление избранным…").setOnMenuItemClickListener {
+                manageFavorites()
+                true
+            }
         }
         popup.show()
+    }
+
+    private fun manageFavorites() {
+        val favorites = DeviceBook.list().filter { it.favorite }
+        if (favorites.isEmpty()) {
+            android.widget.Toast.makeText(this, "В избранном пусто", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Убрать из избранного")
+            .setItems(favorites.map { it.name }.toTypedArray()) { _, which ->
+                val entry = favorites[which]
+                DeviceBook.toggleFavorite(entry.address, entry.name)
+                android.widget.Toast.makeText(
+                    this,
+                    "«${entry.name}» убрано из избранного",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
     }
 
     private fun showHelp() {
@@ -113,6 +140,9 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Как пользоваться")
             .setView(scroll)
+            .setNeutralButton("Как это устроено") { _, _ ->
+                startActivity(android.content.Intent(this, InfoActivity::class.java))
+            }
             .setPositiveButton("Понятно", null)
             .show()
     }

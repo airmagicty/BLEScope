@@ -9,12 +9,14 @@ import com.athanas.blescope.databinding.ActivitySettingsBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.Prefs
+import com.athanas.blescope.settings.ThemeManager
 
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -23,18 +25,20 @@ class SettingsActivity : AppCompatActivity() {
         when (Prefs.theme) {
             1 -> binding.themeLight.isChecked = true
             2 -> binding.themeDark.isChecked = true
+            3 -> binding.themeCyber.isChecked = true
             else -> binding.themeSystem.isChecked = true
         }
         binding.themeGroup.setOnCheckedChangeListener { _, checkedId ->
             Prefs.theme = when (checkedId) {
                 binding.themeLight.id -> 1
                 binding.themeDark.id -> 2
+                binding.themeCyber.id -> 3
                 else -> 0
             }
             AppCompatDelegate.setDefaultNightMode(
                 when (Prefs.theme) {
                     1 -> AppCompatDelegate.MODE_NIGHT_NO
-                    2 -> AppCompatDelegate.MODE_NIGHT_YES
+                    2, 3 -> AppCompatDelegate.MODE_NIGHT_YES
                     else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
                 }
             )

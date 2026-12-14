@@ -326,7 +326,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         adapter.submitAll(visible)
         binding.radarView.submit(
             visible.filterNot { it.classic }
-                .map { RadarView.Blip(it.address, it.label, it.distance, it.trend) }
+                .map { RadarView.Blip(it.address, it.label, it.distance, it.trend, it.kind) }
         )
         binding.searchStatus.text = "Показано: ${visible.size} из ${known.size} · дальность по RSSI"
         detectSpam()

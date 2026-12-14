@@ -45,6 +45,11 @@
             android:label="Настройки" />
 
         <activity
+            android:name=".ui.InfoActivity"
+            android:exported="false"
+            android:label="Как это устроено" />
+
+        <activity
             android:name=".ui.MainActivity"
             android:exported="true">
             <intent-filter>
