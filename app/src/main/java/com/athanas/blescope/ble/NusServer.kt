@@ -48,7 +48,14 @@ class NusServer(private val context: Context) : BluetoothGattServerCallback() {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter ?: return false
         if (!adapter.isEnabled) return false
-        val gattServer = manager.openGattServer(context, this) ?: return false
+        if (!AdvCoordinator.claim(this, 0)) {
+            onState?.invoke("Уже идёт другое вещание — остановите спам/клон/ротацию")
+            return false
+        }
+        val gattServer = manager.openGattServer(context, this) ?: run {
+            AdvCoordinator.release(this)
+            return false
+        }
 
         val service = BluetoothGattService(SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
         val rx = BluetoothGattCharacteristic(
@@ -73,6 +80,7 @@ class NusServer(private val context: Context) : BluetoothGattServerCallback() {
 
         if (!gattServer.addService(service)) {
             gattServer.close()
+            AdvCoordinator.release(this)
             onState?.invoke("Не удалось добавить GATT-сервис")
             return false
         }
@@ -107,6 +115,7 @@ class NusServer(private val context: Context) : BluetoothGattServerCallback() {
 
     @SuppressLint("MissingPermission")
     fun stop() {
+        AdvCoordinator.release(this)
         runCatching { advertiser?.stopAdvertising(advCallback) }
         advertiser = null
         advCallback = null

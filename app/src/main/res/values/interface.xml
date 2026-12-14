@@ -413,4 +413,16 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_delete_all_profiles_confirm">"Delete all saved profiles? This cannot be undone."</string>
     <string name="ui_profiles_deleted">"Profiles deleted: %1$d"</string>
     <string name="ui_no_profiles">"No profiles"</string>
+    <string name="ui_probe_no_media_hint">"VCS/MCS not found: volume and playback cannot be controlled over BLE. On classic headphones this is done by AVRCP on the source phone; vendor features use the manufacturer\'s app protocol."</string>
+    <string name="ui_fast_pair_rate_hint">"The OS shows Fast Pair notifications once per model/address and then suppresses them; toggle Bluetooth or use another device to repeat."</string>
+    <string name="ui_local_media_bridge">"Local media keys (this phone only)"</string>
+    <string name="ui_local_media_hint">"Control this phone\'s active player and headphones connected to it via AVRCP. They do not control other devices; BLE commands below require VCS/MCS."</string>
+    <string name="ui_prev">"⏮"</string>
+    <string name="ui_play_pause">"⏯"</string>
+    <string name="ui_next">"⏭"</string>
+    <string name="ui_volume_down">"Vol −"</string>
+    <string name="ui_volume_up">"Vol +"</string>
+    <string name="ui_mute">"Mute"</string>
+    <string name="ui_auto_blocked_by_adv">"Analysis skipped: advertising/clone/GATT server is running. Stop it and retry."</string>
+    <string name="ui_auto_not_connectable">"not connectable (adv connectable=false)"</string>
 </resources>

@@ -413,4 +413,16 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_delete_all_profiles_confirm">"Удалить все сохранённые профили? Это действие нельзя отменить."</string>
     <string name="ui_profiles_deleted">"Удалено профилей: %1$d"</string>
     <string name="ui_no_profiles">"Нет профилей"</string>
+    <string name="ui_probe_no_media_hint">"VCS/MCS не найдены: управлять громкостью и плеером по BLE нельзя. У классических наушников это делает AVRCP на телефоне-источнике, а вендорские функции — протокол приложения производителя."</string>
+    <string name="ui_fast_pair_rate_hint">"Fast Pair-уведомления ОС показывает один раз на модель/адрес и затем подавляет; для повтора выключите и включите Bluetooth или используйте другое устройство."</string>
+    <string name="ui_local_media_bridge">"Локальные медиа-клавиши (только этот телефон)"</string>
+    <string name="ui_local_media_hint">"Управляют активным плеером этого телефона и подключёнными к нему наушниками через AVRCP. Не управляют чужими устройствами; BLE-команды ниже требуют VCS/MCS."</string>
+    <string name="ui_prev">"⏮"</string>
+    <string name="ui_play_pause">"⏯"</string>
+    <string name="ui_next">"⏭"</string>
+    <string name="ui_volume_down">"Vol −"</string>
+    <string name="ui_volume_up">"Vol +"</string>
+    <string name="ui_mute">"Mute"</string>
+    <string name="ui_auto_blocked_by_adv">"Автоанализ пропущен: идёт реклама/клон/GATT-сервер. Остановите вещание и повторите."</string>
+    <string name="ui_auto_not_connectable">"не подключаемое (adv connectable=false)"</string>
 </resources>

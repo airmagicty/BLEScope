@@ -14,10 +14,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.text.InputType
 import android.graphics.Typeface
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.KeyEvent
+import android.view.View
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -203,6 +206,7 @@ class DeviceActivity : AppCompatActivity() {
         binding.writeCharButton.isEnabled = false
         binding.writeAllButton.isEnabled = false
         binding.probeButton.isEnabled = false
+        binding.scriptsButton.isEnabled = false
         AppControl.register("device") {
             scriptJob?.cancel()
             scriptJob = null
@@ -306,8 +310,33 @@ class DeviceActivity : AppCompatActivity() {
         ui.btnMcsPause.setOnClickListener { writeMcs(0x02, "pause") }
         ui.btnMcsNext.setOnClickListener { writeMcs(0x04, "next") }
         ui.btnWriteText.setOnClickListener { writeTextToCharacteristic() }
+        ui.localMediaGroup.visibility = View.GONE
+        ui.localMediaSwitch.setOnCheckedChangeListener { _, checked ->
+            ui.localMediaGroup.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        ui.btnPrev.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "prev") }
+        ui.btnPlayPause.setOnClickListener {
+            sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pause")
+        }
+        ui.btnNext.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, "next") }
+        ui.btnVolDown.setOnClickListener { adjustVolume(AudioManager.ADJUST_LOWER, "vol-") }
+        ui.btnVolUp.setOnClickListener { adjustVolume(AudioManager.ADJUST_RAISE, "vol+") }
+        ui.btnMute.setOnClickListener { adjustVolume(AudioManager.ADJUST_MUTE, "mute") }
         dialog.setOnDismissListener { mediaUi = null }
         dialog.show()
+    }
+
+    private fun sendMediaKey(keyCode: Int, label: String) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        mediaStatus(getString(R.string.ui_media_key_sent_avrcp_active_player, label))
+    }
+
+    private fun adjustVolume(direction: Int, label: String) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        mediaStatus(getString(R.string.ui_volume, label))
     }
 
     private fun writeVcs(opcode: Int, label: String) {
@@ -445,6 +474,7 @@ class DeviceActivity : AppCompatActivity() {
             binding.connectButton.text = getString(R.string.ui_disconnect)
             binding.autoScanButton.isEnabled = true
             binding.cloneButton.isEnabled = true
+            binding.scriptsButton.isEnabled = true
             binding.devStatus.text = getString(R.string.ui_connected_services, found.size)
             adapter.rows = buildRows()
             probeFeatures(false)
@@ -490,6 +520,10 @@ class DeviceActivity : AppCompatActivity() {
             appendLine(getString(R.string.ui_probe_media_available, yesNo(vcs || mcs)))
             appendLine(getString(R.string.ui_probe_read_count, readable))
             append(getString(R.string.ui_probe_write_count, writable))
+            if (!vcs && !mcs) {
+                appendLine()
+                append(getString(R.string.ui_probe_no_media_hint))
+            }
         }
         EventLog.info("PROBE", text.replace("\n", "; "))
         if (showDialog) {
@@ -507,10 +541,14 @@ class DeviceActivity : AppCompatActivity() {
         subscribed.clear()
         services = emptyList()
         stopClone()
+        scriptJob?.cancel()
+        scriptJob = null
+        binding.scriptsButton.text = getString(R.string.ui_scripts)
         binding.connectButton.isEnabled = true
         binding.connectButton.text = getString(R.string.ui_connect)
         binding.autoScanButton.isEnabled = false
         binding.cloneButton.isEnabled = false
+        binding.scriptsButton.isEnabled = false
         binding.batteryButton.isEnabled = false
         binding.mediaButton.isEnabled = false
         binding.writeCharButton.isEnabled = false

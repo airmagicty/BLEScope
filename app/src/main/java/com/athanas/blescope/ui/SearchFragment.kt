@@ -39,6 +39,7 @@ import com.athanas.blescope.R
 import com.athanas.blescope.ble.AttackClassifier
 import com.athanas.blescope.ble.AdParser
 import com.athanas.blescope.ble.AdProfile
+import com.athanas.blescope.ble.AdvCoordinator
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.ble.GattClient
@@ -386,7 +387,14 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     .sortedByDescending { it.rssi }
                     .take(maxDevices)
                 binding.searchStatus.text = getString(R.string.ui_auto_scan_found, targets.size)
-                if (analyze && targets.isNotEmpty()) analyzeTargets(targets)
+                if (analyze && targets.isNotEmpty()) {
+                    if (AdvCoordinator.isActive()) {
+                        binding.searchStatus.text = getString(R.string.ui_auto_blocked_by_adv)
+                        EventLog.info("AUTO", "анализ пропущен: активно другое вещание")
+                    } else {
+                        analyzeTargets(targets)
+                    }
+                }
                 showAutoScanResult(targets)
             } catch (e: CancellationException) {
                 EventLog.info("AUTO", "автоскан остановлен")
@@ -403,6 +411,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private suspend fun analyzeTargets(targets: List<DeviceUi>) {
         val deviceAdapter = scanner.adapter
         for ((index, target) in targets.withIndex()) {
+            if (!target.connectable) {
+                target.analysis = getString(R.string.ui_auto_not_connectable)
+                continue
+            }
             binding.searchStatus.text = getString(
                 R.string.ui_auto_analyzing, index + 1, targets.size, target.label
             )

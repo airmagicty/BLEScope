@@ -178,20 +178,31 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
                     val preset = PacketPresets.all[count % PacketPresets.all.size]
-                    engine.start(preset.toProfile(), connectable = preset.connectable, timeoutMs = dwell.toInt())
-                    binding.emulateStatus.text = String.format(
-                        Locale.US, "%d: %s (%d мс)", count + 1, preset.name, dwell
+                    val result = engine.start(
+                        preset.toProfile(),
+                        connectable = preset.connectable,
+                        timeoutMs = dwell.toInt()
                     )
-                    count++
+                    if (result.ok) {
+                        count++
+                        binding.emulateStatus.text = String.format(
+                            Locale.US, "%d: %s (%d мс)", count, preset.name, dwell
+                        )
+                    } else {
+                        binding.emulateStatus.text = "Ошибка: ${result.message}"
+                        EventLog.warn("ADV", "шаблон «${preset.name}» не запущен: ${result.message}")
+                    }
                     delay(dwell.toLong() + 40)
-                    engine.stopAll()
+                    if (result.ok) engine.stopAll()
                 }
             } finally {
                 engine.stopAll()
                 _binding?.let {
                     it.emulateStart.isEnabled = true
                     it.emulateStop.isEnabled = false
-                    it.emulateStatus.text = "Ротация завершена: пакетов $count"
+                    it.emulateStatus.text =
+                        "Ротация завершена: пакетов $count\n" +
+                            getString(R.string.ui_fast_pair_rate_hint)
                 }
                 EventLog.info("ADV", "ротация завершена", details = "пакетов: $count")
             }

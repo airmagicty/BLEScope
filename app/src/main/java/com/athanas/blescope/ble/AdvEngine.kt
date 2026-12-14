@@ -12,6 +12,44 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
+ * Единственный владелец BLE-рекламы в приложении.
+ * Android-стек плохо переносит одновременную работу спама, клона, ротации
+ * шаблонов и GATT-сервера: пакеты теряются, подключения не проходят.
+ */
+object AdvCoordinator {
+    private var owner: Any? = null
+    private var until: Long = 0L
+
+    @Synchronized
+    fun claim(candidate: Any, timeoutMs: Int): Boolean {
+        val now = System.currentTimeMillis()
+        val busy = owner != null && owner !== candidate && (until == 0L || now < until)
+        if (busy) return false
+        owner = candidate
+        until = if (timeoutMs > 0) now + timeoutMs + 1500L else 0L
+        return true
+    }
+
+    @Synchronized
+    fun release(candidate: Any) {
+        if (owner === candidate) {
+            owner = null
+            until = 0L
+        }
+    }
+
+    @Synchronized
+    fun isActive(): Boolean {
+        val current = owner ?: return false
+        if (until == 0L) return true
+        if (System.currentTimeMillis() < until) return true
+        owner = null
+        until = 0L
+        return false
+    }
+}
+
+/**
  * Запуск одной рекламы с таймаутом и гарантированной остановкой.
  * Используется и ротацией (спам), и клонированием.
  */
@@ -21,15 +59,28 @@ class AdvEngine(private val context: Context) {
 
     private val active = ArrayList<Pair<BluetoothLeAdvertiser, AdvertiseCallback>>()
     private val lock = Any()
+    private val owner = Any()
 
     @SuppressLint("MissingPermission")
     suspend fun start(profile: AdProfile, connectable: Boolean, timeoutMs: Int = 0): Result {
-        stopAll()
+        stopActive()
+        if (!AdvCoordinator.claim(owner, timeoutMs)) {
+            return Result(false, "уже идёт другое вещание (спам/клон/поворот/сервер) — остановите его")
+        }
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val adapter = manager?.adapter ?: return Result(false, "Bluetooth недоступен")
-        if (!adapter.isEnabled) return Result(false, "Bluetooth выключен")
+        val adapter = manager?.adapter ?: run {
+            AdvCoordinator.release(owner)
+            return Result(false, "Bluetooth недоступен")
+        }
+        if (!adapter.isEnabled) {
+            AdvCoordinator.release(owner)
+            return Result(false, "Bluetooth выключен")
+        }
         val advertiser = adapter.bluetoothLeAdvertiser
-            ?: return Result(false, "устройство не поддерживает BLE-рекламу")
+            ?: run {
+                AdvCoordinator.release(owner)
+                return Result(false, "устройство не поддерживает BLE-рекламу")
+            }
 
         val fitted = fitProfile(profile)
         if (fitted != profile) {
@@ -42,6 +93,7 @@ class AdvEngine(private val context: Context) {
         val data: AdvertiseData = try {
             buildData(fitted)
         } catch (e: Exception) {
+            AdvCoordinator.release(owner)
             return Result(false, "пакет не собирается: ${e.message}")
         }
 
@@ -67,20 +119,34 @@ class AdvEngine(private val context: Context) {
             advertiser.startAdvertising(settings, data, callback)
             true
         }.getOrDefault(false)
-        if (!started) return Result(false, "стек отказал в запуске рекламы")
+        if (!started) {
+            AdvCoordinator.release(owner)
+            return Result(false, "стек отказал в запуске рекламы")
+        }
         synchronized(lock) { active += advertiser to callback }
 
-        return withTimeoutOrNull(3000) { waiter.await() } ?: Result(true, "запущено без подтверждения")
+        val result = withTimeoutOrNull(3000) { waiter.await() } ?: Result(true, "запущено без подтверждения")
+        if (!result.ok) {
+            stopActive()
+            AdvCoordinator.release(owner)
+        }
+        return result
     }
 
     @SuppressLint("MissingPermission")
-    fun stopAll() {
+    private fun stopActive() {
         val snapshot = synchronized(lock) {
             active.toList().also { active.clear() }
         }
         snapshot.forEach { (advertiser, callback) ->
             runCatching { advertiser.stopAdvertising(callback) }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopAll() {
+        stopActive()
+        AdvCoordinator.release(owner)
     }
 
     private fun buildData(profile: AdProfile): AdvertiseData {
