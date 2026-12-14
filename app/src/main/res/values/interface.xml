@@ -302,4 +302,34 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_probe_write_count">"Writable characteristics: %1$d"</string>
     <string name="ui_yes">"yes"</string>
     <string name="ui_no">"no"</string>
+    <string name="ui_auto_analyze">"Auto-analyze"</string>
+    <string name="ui_auto_analyzing">"Auto-analyze %1$d/%2$d: %3$s"</string>
+    <string name="ui_auto_not_connected">"not connected"</string>
+    <string name="ui_auto_failed">"error"</string>
+    <string name="ui_auto_no_services">"no services"</string>
+    <string name="ui_auto_analysis_result">"services: %1$d, characteristics: %2$d (read: %3$d, write: %4$d)"</string>
+    <string name="ui_auto_done">"Auto-analyze finished: %1$d"</string>
+    <string name="ui_auto_none">"No devices to analyze"</string>
+    <string name="ui_trilateration">"Trilateration"</string>
+    <string name="ui_trilateration_hint">"Point A is (0,0). Move the phone a known distance (AB) in the given direction and press Point B; add Point C (AC) for an unambiguous result. Angle is measured counter-clockwise from the X axis. Press Recalculate map."</string>
+    <string name="ui_select_device">"Device to measure"</string>
+    <string name="ui_point_a">"Point A"</string>
+    <string name="ui_point_b">"Point B"</string>
+    <string name="ui_point_c">"Point C"</string>
+    <string name="ui_ab_distance_m">"AB, m"</string>
+    <string name="ui_ab_angle_deg">"Angle AB, °"</string>
+    <string name="ui_ac_distance_m">"AC, m"</string>
+    <string name="ui_ac_angle_deg">"Angle AC, °"</string>
+    <string name="ui_recalculate_map">"Recalculate map"</string>
+    <string name="ui_no_device_selected">"No device selected — start scanning"</string>
+    <string name="ui_current_rssi_distance">"RSSI: %1$d dBm · ~%2$.1f m"</string>
+    <string name="ui_need_two_points">"Need at least points A and B (AB &gt; 0)"</string>
+    <string name="ui_trilateration_result">"X=%1$.1f m, Y=%2$.1f m; from A: %3$.1f m"</string>
+    <string name="ui_trilateration_two">"Option %1$d: X=%2$.1f m, Y=%3$.1f m"</string>
+    <string name="ui_trilateration_add_c">"Two points give mirrored options; add point C for a unique result."</string>
+    <string name="ui_trilateration_result_hint">"The result appears after capturing points A and B."</string>
+    <string name="ui_no_solution">"No solution: circles do not intersect or the geometry is invalid."</string>
+    <string name="ui_experimental">"Experimental features"</string>
+    <string name="ui_trilateration_enable">"Trilateration by 2–3 points (separate feature)"</string>
+    <string name="ui_open_trilateration">"Open trilateration"</string>
 </resources>

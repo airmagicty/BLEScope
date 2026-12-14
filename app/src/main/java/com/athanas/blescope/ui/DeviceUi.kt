@@ -17,7 +17,9 @@ class DeviceUi(
     var entries: List<AdParser.Entry>,
     var distance: Double = 0.0,
     var trend: Double = 0.0,
-    val classic: Boolean = false
+    val classic: Boolean = false,
+    val connectable: Boolean = true,
+    var analysis: String? = null
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"
@@ -51,6 +53,8 @@ class DeviceUi(
             if (services > 0) parts += "UUID: $services"
             fastPairLabel?.let { parts += "Fast Pair: $it" }
             entries.firstOrNull { it.type == 0x0A }?.let { parts += it.decoded }
+            if (!connectable) parts += "no-connect"
+            analysis?.let { parts += it }
             if (parts.isEmpty()) parts += "AD: ${entries.size}"
             return parts.joinToString(" · ")
         }
@@ -91,7 +95,8 @@ class DeviceUi(
                 lastSeen = System.currentTimeMillis(),
                 count = 1,
                 raw = raw,
-                entries = entries
+                entries = entries,
+                connectable = result.isConnectable
             )
         }
 

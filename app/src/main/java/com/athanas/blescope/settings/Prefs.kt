@@ -59,4 +59,9 @@ object Prefs {
     var language: Int
         get() = prefs.getInt("language", 0)
         set(value) = prefs.edit().putInt("language", value).apply()
+
+    /** Экспериментальная трилатерация по 2–3 точкам (отдельная функция). */
+    var trilaterationEnabled: Boolean
+        get() = prefs.getBoolean("trilateration_enabled", false)
+        set(value) = prefs.edit().putBoolean("trilateration_enabled", value).apply()
 }

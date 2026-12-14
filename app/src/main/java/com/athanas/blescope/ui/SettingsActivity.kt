@@ -54,6 +54,18 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
 
+        binding.trilaterationSwitch.isChecked = Prefs.trilaterationEnabled
+        binding.openTrilaterationButton.visibility =
+            if (Prefs.trilaterationEnabled) android.view.View.VISIBLE else android.view.View.GONE
+        binding.trilaterationSwitch.setOnCheckedChangeListener { _, checked ->
+            Prefs.trilaterationEnabled = checked
+            binding.openTrilaterationButton.visibility =
+                if (checked) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        binding.openTrilaterationButton.setOnClickListener {
+            startActivity(android.content.Intent(this, TrilaterationActivity::class.java))
+        }
+
         val language = if (android.os.Build.VERSION.SDK_INT >= 33) {
             when (AppCompatDelegate.getApplicationLocales()[0]?.language) {
                 "ru" -> 2

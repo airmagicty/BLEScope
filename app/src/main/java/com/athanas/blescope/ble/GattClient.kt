@@ -43,7 +43,7 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
         get() = gatt?.services.orEmpty()
 
     @SuppressLint("MissingPermission")
-    suspend fun connect(device: BluetoothDevice): Boolean {
+    suspend fun connect(device: BluetoothDevice, timeoutMs: Long = 20_000): Boolean {
         close()
         val waiter = CompletableDeferred<Boolean>()
         connectWaiter = waiter
@@ -56,14 +56,14 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
         }
         gatt = created
         EventLog.add("GATT", "подключение к ${device.address}")
-        val ok = withTimeoutOrNull(20_000) { waiter.await() } ?: false
+        val ok = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: false
         connectWaiter = null
         if (!ok) close()
         return ok
     }
 
     @SuppressLint("MissingPermission")
-    suspend fun discoverServices(): List<BluetoothGattService>? {
+    suspend fun discoverServices(timeoutMs: Long = 20_000): List<BluetoothGattService>? {
         val g = gatt ?: return null
         val waiter = CompletableDeferred<Boolean>()
         discoverWaiter = waiter
@@ -71,7 +71,7 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
             discoverWaiter = null
             return null
         }
-        val ok = withTimeoutOrNull(20_000) { waiter.await() } ?: false
+        val ok = withTimeoutOrNull(timeoutMs) { waiter.await() } ?: false
         discoverWaiter = null
         return if (ok) g.services else null
     }

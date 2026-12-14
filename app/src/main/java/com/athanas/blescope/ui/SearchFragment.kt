@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
 import android.content.BroadcastReceiver
@@ -34,13 +35,16 @@ import com.athanas.blescope.R
 import com.athanas.blescope.ble.AttackClassifier
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
+import com.athanas.blescope.ble.GattClient
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.databinding.FragmentSearchBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.Prefs
+import com.athanas.blescope.settings.DeviceBook
 import com.athanas.blescope.ble.Knowledge
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -64,6 +68,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private val classifier = AttackClassifier()
 
     private var scanJob: Job? = null
+    private var autoJob: Job? = null
     private var classicActive = false
     private val uiHandler = Handler(Looper.getMainLooper())
     private var uiScheduled = false
@@ -159,11 +164,21 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.calibrateButton.setOnClickListener { startCalibration() }
         binding.exportButton.setOnClickListener { exportPng() }
         binding.classicButton.setOnClickListener { startClassicDiscovery() }
+        binding.autoAnalyzeButton.setOnClickListener { toggleAutoAnalyze() }
+        binding.trilaterationButton.visibility =
+            if (Prefs.trilaterationEnabled) View.VISIBLE else View.GONE
+        binding.trilaterationButton.setOnClickListener {
+            startActivity(Intent(requireContext(), TrilaterationActivity::class.java))
+        }
         binding.radarView.onBlipTap = { address ->
             known[address]?.let { openDevice(it) }
         }
 
-        AppControl.register("search") { stopScan() }
+        AppControl.register("search") {
+            stopScan()
+            autoJob?.cancel()
+            autoJob = null
+        }
         ContextCompat.registerReceiver(
             requireContext(),
             classicReceiver,
@@ -184,6 +199,14 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun showMap(map: Boolean) {
         binding.deviceList.visibility = if (map) View.GONE else View.VISIBLE
         binding.radarView.visibility = if (map) View.VISIBLE else View.GONE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        _binding?.let {
+            it.trilaterationButton.visibility =
+                if (Prefs.trilaterationEnabled) View.VISIBLE else View.GONE
+        }
     }
 
     private fun minRssi(): Int = -100 + binding.rssiSeek.progress
@@ -266,6 +289,94 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             binding.radarView.stopSweep()
             binding.searchStatus.text = getString(R.string.ui_stopped_devices, known.size)
         }
+    }
+
+    private fun toggleAutoAnalyze() {
+        if (autoJob?.isActive == true) {
+            autoJob?.cancel()
+            autoJob = null
+            binding.autoAnalyzeButton.setText(R.string.ui_auto_analyze)
+            binding.searchStatus.text = getString(R.string.ui_auto_analyze)
+            return
+        }
+        autoJob = viewLifecycleOwner.lifecycleScope.launch {
+            binding.autoAnalyzeButton.setText(R.string.ui_stop)
+            try {
+                if (known.isEmpty()) {
+                    startScan()
+                    delay(5000)
+                    stopScan()
+                } else if (scanJob?.isActive == true) {
+                    stopScan()
+                }
+                analyzeKnown()
+            } catch (e: CancellationException) {
+                EventLog.info("AUTO", "автоанализ остановлен")
+                throw e
+            } finally {
+                _binding?.let {
+                    it.autoAnalyzeButton.setText(R.string.ui_auto_analyze)
+                }
+                autoJob = null
+            }
+        }
+    }
+
+    private suspend fun analyzeKnown() {
+        val targets = known.values
+            .filter { !it.classic && (it.connectable || !it.name.isNullOrBlank()) }
+            .sortedByDescending { it.rssi }
+            .take(8)
+        if (targets.isEmpty()) {
+            binding.searchStatus.text = getString(R.string.ui_auto_none)
+            return
+        }
+        val deviceAdapter = scanner.adapter
+        for ((index, target) in targets.withIndex()) {
+            binding.searchStatus.text = getString(
+                R.string.ui_auto_analyzing, index + 1, targets.size, target.label
+            )
+            val remote = runCatching {
+                deviceAdapter?.getRemoteDevice(target.address)
+            }.getOrNull()
+            if (remote == null) {
+                target.analysis = getString(R.string.ui_auto_failed)
+                continue
+            }
+            val client = GattClient(requireContext())
+            val connected = client.connect(remote, 6000)
+            if (!connected) {
+                target.analysis = getString(R.string.ui_auto_not_connected)
+            } else {
+                val found = client.discoverServices(8000)
+                if (found == null) {
+                    target.analysis = getString(R.string.ui_auto_no_services)
+                } else {
+                    val chars = found.flatMap { it.characteristics }
+                    val readable = chars.count {
+                        it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+                    }
+                    val writable = chars.count {
+                        it.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                            BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+                    }
+                    target.analysis = getString(
+                        R.string.ui_auto_analysis_result,
+                        found.size, chars.size, readable, writable
+                    )
+                    DeviceBook.touch(
+                        target.address,
+                        target.label,
+                        target.raw?.let { Hex.compact(it) }
+                    )
+                }
+            }
+            client.close()
+            EventLog.info("AUTO", "${target.label}: ${target.analysis}")
+            rebuild()
+            delay(300)
+        }
+        binding.searchStatus.text = getString(R.string.ui_auto_done, targets.size)
     }
 
     private fun onResult(result: ScanResult) {
@@ -500,6 +611,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     override fun onDestroyView() {
         AppControl.unregister("search")
+        autoJob?.cancel()
+        autoJob = null
         uiHandler.removeCallbacksAndMessages(null)
         uiScheduled = false
         runCatching { requireContext().unregisterReceiver(classicReceiver) }

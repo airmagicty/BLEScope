@@ -50,7 +50,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyBottomNavTheme() {
         if (Prefs.theme != 3) return
-        binding.bottomNav.setBackgroundResource(R.drawable.cyber_panel)
+        // Без текстуры: у неё огромный intrinsic-размер и она растягивает BottomNavigationView.
+        binding.bottomNav.setBackgroundResource(R.drawable.cyber_nav_bg)
         val states = arrayOf(
             intArrayOf(android.R.attr.state_checked),
             intArrayOf()

@@ -302,4 +302,34 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_probe_write_count">"Характеристик для записи: %1$d"</string>
     <string name="ui_yes">"да"</string>
     <string name="ui_no">"нет"</string>
+    <string name="ui_auto_analyze">"Автоанализ"</string>
+    <string name="ui_auto_analyzing">"Автоанализ %1$d/%2$d: %3$s"</string>
+    <string name="ui_auto_not_connected">"нет подключения"</string>
+    <string name="ui_auto_failed">"ошибка"</string>
+    <string name="ui_auto_no_services">"сервисы не получены"</string>
+    <string name="ui_auto_analysis_result">"сервисов: %1$d, характеристик: %2$d (чтение: %3$d, запись: %4$d)"</string>
+    <string name="ui_auto_done">"Автоанализ завершён: %1$d"</string>
+    <string name="ui_auto_none">"Нет устройств для анализа"</string>
+    <string name="ui_trilateration">"Трилатерация"</string>
+    <string name="ui_trilateration_hint">"Точка A — (0,0). Переместите телефон на известное расстояние (AB) в заданном направлении и нажмите «Точка B»; для однозначного результата добавьте «Точка C» (AC). Угол — от оси X против часовой стрелки. Нажмите «Пересчитать карту»."</string>
+    <string name="ui_select_device">"Устройство для измерения"</string>
+    <string name="ui_point_a">"Точка A"</string>
+    <string name="ui_point_b">"Точка B"</string>
+    <string name="ui_point_c">"Точка C"</string>
+    <string name="ui_ab_distance_m">"AB, м"</string>
+    <string name="ui_ab_angle_deg">"Угол AB, °"</string>
+    <string name="ui_ac_distance_m">"AC, м"</string>
+    <string name="ui_ac_angle_deg">"Угол AC, °"</string>
+    <string name="ui_recalculate_map">"Пересчитать карту"</string>
+    <string name="ui_no_device_selected">"Устройство не выбрано — запустите скан"</string>
+    <string name="ui_current_rssi_distance">"RSSI: %1$d dBm · ~%2$.1f м"</string>
+    <string name="ui_need_two_points">"Нужны минимум точки A и B (с ненулевым смещением AB)"</string>
+    <string name="ui_trilateration_result">"X=%1$.1f м, Y=%2$.1f м; от A: %3$.1f м"</string>
+    <string name="ui_trilateration_two">"Вариант %1$d: X=%2$.1f м, Y=%3$.1f м"</string>
+    <string name="ui_trilateration_add_c">"Две точки дают зеркальные варианты; добавьте точку C для однозначности."</string>
+    <string name="ui_trilateration_result_hint">"Результат появится после захвата точек A и B."</string>
+    <string name="ui_no_solution">"Решения нет: окружности не пересекаются или точки заданы неверно."</string>
+    <string name="ui_experimental">"Экспериментальные функции"</string>
+    <string name="ui_trilateration_enable">"Трилатерация по 2–3 точкам (отдельная функция)"</string>
+    <string name="ui_open_trilateration">"Открыть трилатерацию"</string>
 </resources>

@@ -44,12 +44,17 @@
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
-            android:label="Настройки" />
+            android:label="@string/ui_settings" />
 
         <activity
             android:name=".ui.InfoActivity"
             android:exported="false"
-            android:label="Как это устроено" />
+            android:label="@string/ui_how_it_works" />
+
+        <activity
+            android:name=".ui.TrilaterationActivity"
+            android:exported="false"
+            android:label="@string/ui_trilateration" />
 
         <activity
             android:name=".ui.MainActivity"
