@@ -38,14 +38,20 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Темп ротации:"
+                android:text="Темп, мс (мин 120):"
                 android:textSize="11sp" />
 
-            <Spinner
-                android:id="@+id/rotationSpeed"
+            <EditText
+                android:id="@+id/rotationSpeedMs"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:hint="800"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:maxLines="1"
+                android:text="800"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <TextView

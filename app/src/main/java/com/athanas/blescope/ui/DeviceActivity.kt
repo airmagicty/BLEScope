@@ -6,13 +6,16 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.text.InputType
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,12 +40,14 @@ import com.athanas.blescope.ble.Scripts
 import com.athanas.blescope.ble.VulnScanner
 import com.athanas.blescope.databinding.ActivityDeviceBinding
 import com.athanas.blescope.databinding.DialogWriteBinding
+import com.athanas.blescope.databinding.DialogMediaBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.DeviceBook
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class DeviceActivity : AppCompatActivity() {
 
@@ -53,6 +58,12 @@ class DeviceActivity : AppCompatActivity() {
         const val EXTRA_AUTO_CONNECT = "extra_auto_connect"
         private const val DEFAULT_SCRIPT =
             "[{\"op\":\"read\",\"uuid\":\"2A19\"},{\"op\":\"delay\",\"ms\":1000},{\"op\":\"read_all\"}]"
+        private val VCS_SERVICE: UUID = UUID.fromString("00001844-0000-1000-8000-00805f9b34fb")
+        private val VCS_CONTROL_POINT: UUID =
+            UUID.fromString("00002b7e-0000-1000-8000-00805f9b34fb")
+        private val MCS_SERVICE: UUID = UUID.fromString("00001848-0000-1000-8000-00805f9b34fb")
+        private val MCS_CONTROL_POINT: UUID =
+            UUID.fromString("00002ba4-0000-1000-8000-00805f9b34fb")
     }
 
     private lateinit var binding: ActivityDeviceBinding
@@ -66,6 +77,7 @@ class DeviceActivity : AppCompatActivity() {
     private var raw: ByteArray? = null
     private var entries: List<AdParser.Entry> = emptyList()
     private val findings = ArrayList<VulnScanner.Finding>()
+    private var mediaUi: DialogMediaBinding? = null
     private var vulnJob: Job? = null
     private var scriptJob: Job? = null
     private var cloneServer: CloneServer? = null
@@ -154,6 +166,10 @@ class DeviceActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_media) {
+            showMediaDialog()
+            return true
+        }
         if (item.itemId == R.id.action_favorite) {
             val favorite = DeviceBook.toggleFavorite(device.address, deviceName ?: device.address)
             toast(if (favorite) "Добавлено в избранное" else "Удалено из избранного")
@@ -162,6 +178,115 @@ class DeviceActivity : AppCompatActivity() {
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun showMediaDialog() {
+        val ui = DialogMediaBinding.inflate(layoutInflater)
+        mediaUi = ui
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Медиа и команды")
+            .setView(ui.root)
+            .setNegativeButton("Закрыть", null)
+            .create()
+        ui.btnPrev.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "prev") }
+        ui.btnPlayPause.setOnClickListener {
+            sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pause")
+        }
+        ui.btnNext.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, "next") }
+        ui.btnVolDown.setOnClickListener { adjustVolume(AudioManager.ADJUST_LOWER, "vol-") }
+        ui.btnVolUp.setOnClickListener { adjustVolume(AudioManager.ADJUST_RAISE, "vol+") }
+        ui.btnMute.setOnClickListener { adjustVolume(AudioManager.ADJUST_MUTE, "mute") }
+        ui.btnVcsDown.setOnClickListener { writeVcs(0x00, "down") }
+        ui.btnVcsUp.setOnClickListener { writeVcs(0x01, "up") }
+        ui.btnMcsPlay.setOnClickListener { writeMcs(0x01, "play") }
+        ui.btnMcsPause.setOnClickListener { writeMcs(0x02, "pause") }
+        ui.btnMcsNext.setOnClickListener { writeMcs(0x04, "next") }
+        ui.btnWriteText.setOnClickListener { writeTextToCharacteristic() }
+        dialog.setOnDismissListener { mediaUi = null }
+        dialog.show()
+    }
+
+    private fun sendMediaKey(keyCode: Int, label: String) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        mediaStatus("медиа-клавиша $label отправлена (AVRCP/активный плеер)")
+    }
+
+    private fun adjustVolume(direction: Int, label: String) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        mediaStatus("громкость: $label")
+    }
+
+    private fun writeVcs(opcode: Int, label: String) {
+        val characteristic = services.firstOrNull { it.uuid == VCS_SERVICE }
+            ?.getCharacteristic(VCS_CONTROL_POINT)
+        if (characteristic == null) {
+            mediaStatus("VCS не найден: устройство не отдаёт Volume Control Service")
+            return
+        }
+        val gatt = client ?: run {
+            mediaStatus("нет соединения")
+            return
+        }
+        lifecycleScope.launch {
+            val result = gatt.write(characteristic, byteArrayOf(opcode.toByte()), true)
+            mediaStatus("VCS $label: ${GattStatus.describe(result.status)}")
+        }
+    }
+
+    private fun writeMcs(opcode: Int, label: String) {
+        val characteristic = services.firstOrNull { it.uuid == MCS_SERVICE }
+            ?.getCharacteristic(MCS_CONTROL_POINT)
+        if (characteristic == null) {
+            mediaStatus("MCS не найден: устройство не отдаёт Media Control Service")
+            return
+        }
+        val gatt = client ?: run {
+            mediaStatus("нет соединения")
+            return
+        }
+        lifecycleScope.launch {
+            val result = gatt.write(characteristic, byteArrayOf(opcode.toByte()), true)
+            mediaStatus("MCS $label: ${GattStatus.describe(result.status)}")
+        }
+    }
+
+    private fun writeTextToCharacteristic() {
+        val text = mediaUi?.mediaText?.text?.toString().orEmpty()
+        if (text.isEmpty()) {
+            toast("Введите текст")
+            return
+        }
+        val writable = services.flatMap { it.characteristics }.filter {
+            it.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or
+                BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        }
+        if (writable.isEmpty()) {
+            mediaStatus("нет характеристик с записью — текст отправить некуда")
+            return
+        }
+        val labels = writable.map { Knowledge.characteristicLabel(it.uuid) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Куда записать текст")
+            .setItems(labels) { _, which ->
+                val gatt = client ?: return@setItems
+                lifecycleScope.launch {
+                    val result = gatt.write(writable[which], text.toByteArray(), true)
+                    mediaStatus(
+                        "TEXT → ${BleUuids.short(writable[which].uuid)}: " +
+                            GattStatus.describe(result.status)
+                    )
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun mediaStatus(text: String) {
+        mediaUi?.mediaStatus?.text = text
+        EventLog.info("MEDIA", text)
     }
 
     private fun requestToggle() {

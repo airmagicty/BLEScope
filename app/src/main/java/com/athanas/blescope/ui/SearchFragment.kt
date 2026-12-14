@@ -15,6 +15,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.widget.Toast
@@ -63,6 +65,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private var scanJob: Job? = null
     private var classicActive = false
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var uiScheduled = false
     private var calibratingAddress: String? = null
     private var scanStartedAt = 0L
     private var calibrationEndsAt = 0L
@@ -285,7 +289,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 binding.searchStatus.text = "⚠ ${alert.type}: ${alert.detail}"
                 EventLog.warn("DETECT", "${alert.type}: ${alert.detail}")
             }
-        rebuild()
+        scheduleUi()
     }
 
     private fun signature(device: DeviceUi): String {
@@ -337,6 +341,15 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             binding.searchStatus.text =
                 "⚠ ${newArrivals.size} новых адресов за минуту — похоже на BLE-спам"
         }
+    }
+
+    private fun scheduleUi() {
+        if (uiScheduled) return
+        uiScheduled = true
+        uiHandler.postDelayed({
+            uiScheduled = false
+            if (_binding != null) rebuild()
+        }, 350)
     }
 
     private fun openDevice(device: DeviceUi) {
@@ -487,6 +500,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     override fun onDestroyView() {
         AppControl.unregister("search")
+        uiHandler.removeCallbacksAndMessages(null)
+        uiScheduled = false
         runCatching { requireContext().unregisterReceiver(classicReceiver) }
         runCatching { scanner.adapter?.cancelDiscovery() }
         classicActive = false

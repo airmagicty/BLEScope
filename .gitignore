@@ -7,3 +7,4 @@ app/build/
 .idea/
 .dsh/
 .test
+dist/.archive

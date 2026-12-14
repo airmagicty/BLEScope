@@ -6,4 +6,9 @@
         android:icon="@drawable/ic_star_border"
         android:title="В избранное"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_media"
+        android:icon="@drawable/ic_media"
+        android:title="Медиа и команды"
+        app:showAsAction="ifRoom" />
 </menu>

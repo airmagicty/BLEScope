@@ -23,6 +23,7 @@ import com.athanas.blescope.ble.PacketPresets
 import com.athanas.blescope.databinding.FragmentEmulateBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
+import com.athanas.blescope.settings.Prefs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -86,12 +87,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        binding.rotationSpeed.adapter = ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_spinner_dropdown_item,
-            arrayOf("Быстро (150 мс)", "Средне (300 мс)", "Плавно (600 мс)")
-        )
-        binding.rotationSpeed.setSelection(0)
+        binding.rotationSpeedMs.setText(Prefs.rotationDwell.toString())
     }
 
     private fun applyPreset(position: Int) {
@@ -166,11 +162,13 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
 
     private fun rotateAllPresets() {
         advJob?.cancel()
-        val dwell = when (binding.rotationSpeed.selectedItemPosition) {
-            1 -> 300L
-            2 -> 600L
-            else -> 150L
+        val rawDwell = binding.rotationSpeedMs.text.toString().toIntOrNull() ?: 800
+        val dwell = rawDwell.coerceIn(120, 5000)
+        if (rawDwell < 120) {
+            toast("Минимум 120 мс — иначе стек BLE не успевает")
         }
+        binding.rotationSpeedMs.setText(dwell.toString())
+        Prefs.rotationDwell = dwell
         binding.emulateStart.isEnabled = false
         binding.emulateStop.isEnabled = true
         EventLog.info("ADV", "ротация всех шаблонов на 30 секунд, темп ${dwell} мс")
@@ -185,7 +183,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
                         Locale.US, "%d: %s (%d мс)", count + 1, preset.name, dwell
                     )
                     count++
-                    delay(dwell + 40)
+                    delay(dwell.toLong() + 40)
                     engine.stopAll()
                 }
             } finally {

@@ -46,4 +46,9 @@ object Prefs {
     var keepLogs: Boolean
         get() = prefs.getBoolean("keep_logs", false)
         set(value) = prefs.edit().putBoolean("keep_logs", value).apply()
+
+    /** Темп ротации шаблонов в «Эмуляции», мс. */
+    var rotationDwell: Int
+        get() = prefs.getInt("rotation_dwell", 800)
+        set(value) = prefs.edit().putInt("rotation_dwell", value.coerceIn(120, 5000)).apply()
 }

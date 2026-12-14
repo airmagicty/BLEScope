@@ -5,6 +5,7 @@ import android.bluetooth.le.ScanResult
 import com.athanas.blescope.ble.AdParser
 import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.ble.BleUuids
+import com.athanas.blescope.ble.Hex
 
 class DeviceUi(
     val address: String,
@@ -43,14 +44,19 @@ class DeviceUi(
 
     val summary: String
         get() {
-            val parts = ArrayList<String>(3)
+            if (classic) return "Classic (BR/EDR)"
+            val parts = ArrayList<String>(4)
+            vendor?.let { parts += it.take(28) }
             val services = entries.count { it.type in 0x02..0x07 }
             if (services > 0) parts += "UUID: $services"
-            entries.firstOrNull { it.type == 0xFF }?.let { parts += it.decoded.take(64) }
+            fastPairLabel?.let { parts += "Fast Pair: $it" }
             entries.firstOrNull { it.type == 0x0A }?.let { parts += it.decoded }
             if (parts.isEmpty()) parts += "AD: ${entries.size}"
             return parts.joinToString(" · ")
         }
+
+    /** Накопленные AD-структуры: пакеты разных типов не «перетирают» друг друга. */
+    private val entryKeys: MutableSet<String> = entries.map { keyOf(it) }.toHashSet()
 
     fun mergeFrom(fresh: DeviceUi) {
         if (!fresh.name.isNullOrBlank()) name = fresh.name
@@ -58,7 +64,15 @@ class DeviceUi(
         lastSeen = fresh.lastSeen
         count += 1
         raw = fresh.raw
-        if (fresh.entries.isNotEmpty()) entries = fresh.entries
+        val merged = ArrayList(entries)
+        var added = false
+        fresh.entries.forEach { entry ->
+            if (entryKeys.add(keyOf(entry))) {
+                merged += entry
+                added = true
+            }
+        }
+        if (added) entries = merged
     }
 
     companion object {
@@ -84,4 +98,6 @@ class DeviceUi(
         private fun clean(raw: String?): String? =
             raw?.replace(Regex("[\\u0000-\\u001F\\u007F]"), "")?.trim()?.takeIf { it.isNotEmpty() }
     }
+
+    private fun keyOf(entry: AdParser.Entry): String = "${entry.type}:${Hex.compact(entry.value)}"
 }
