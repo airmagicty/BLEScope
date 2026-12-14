@@ -425,4 +425,10 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_mute">"Mute"</string>
     <string name="ui_auto_blocked_by_adv">"Analysis skipped: advertising/clone/GATT server is running. Stop it and retry."</string>
     <string name="ui_auto_not_connectable">"not connectable (adv connectable=false)"</string>
+    <string name="ui_clone_mode_title">"Clone mode (lab)"</string>
+    <string name="ui_clone_mode_message">"Empty — UUIDs/properties only. Snapshot — read the real device\'s values beforehand and serve them. Relay — forward reads, writes and notifications to the real device. Own devices only."</string>
+    <string name="ui_clone_mode_empty">"Empty clone (no values)"</string>
+    <string name="ui_clone_mode_snapshot">"Clone with value snapshot"</string>
+    <string name="ui_clone_mode_relay">"Relay clone (forward GATT)"</string>
+    <string name="ui_clone_snapshot_reading">"Reading values for snapshot…"</string>
 </resources>

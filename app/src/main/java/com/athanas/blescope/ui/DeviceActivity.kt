@@ -124,6 +124,7 @@ class DeviceActivity : AppCompatActivity() {
     private var vulnJob: Job? = null
     private var scriptJob: Job? = null
     private var cloneServer: CloneServer? = null
+    private var pendingCloneMode = 0
     private var deviceName: String? = null
 
     private val connectPermission = registerForActivityResult(
@@ -135,7 +136,7 @@ class DeviceActivity : AppCompatActivity() {
     private val advertisePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startCloneNow() else toast(getString(R.string.ui_bluetooth_advertise_permission_required))
+        if (granted) startCloneNow(pendingCloneMode) else toast(getString(R.string.ui_bluetooth_advertise_permission_required))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -427,7 +428,12 @@ class DeviceActivity : AppCompatActivity() {
         }
         if (client != null) return
         val gatt = GattClient(applicationContext)
-        gatt.onNotification = { ch, value -> runOnUiThread { onNotify(ch, value) } }
+            gatt.onNotification = { ch, value ->
+                runOnUiThread {
+                    onNotify(ch, value)
+                    cloneServer?.forwardNotification(ch.uuid, value)
+                }
+            }
         gatt.onDisconnected = {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) handleDisconnected()
@@ -599,17 +605,32 @@ class DeviceActivity : AppCompatActivity() {
             toast(getString(R.string.ui_connect_to_the_device_first))
             return
         }
+        val modes = arrayOf(
+            getString(R.string.ui_clone_mode_empty),
+            getString(R.string.ui_clone_mode_snapshot),
+            getString(R.string.ui_clone_mode_relay)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_clone_mode_title))
+            .setMessage(getString(R.string.ui_clone_mode_message))
+            .setItems(modes) { _, which -> requestClone(which) }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun requestClone(mode: Int) {
+        pendingCloneMode = mode
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADVERTISE) !=
             PackageManager.PERMISSION_GRANTED
         if (needsPermission) {
             advertisePermission.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
         } else {
-            startCloneNow()
+            startCloneNow(mode)
         }
     }
 
-    private fun startCloneNow() {
+    private fun startCloneNow(mode: Int) {
         val profile = buildProfile()
         if (profile == null) {
             toast(getString(R.string.ui_no_advertising_data))
@@ -629,7 +650,16 @@ class DeviceActivity : AppCompatActivity() {
             toast(getString(R.string.ui_no_services_available))
             return
         }
+        if (mode == 2 && client == null) {
+            toast(getString(R.string.ui_connect_to_the_device_first))
+            return
+        }
         val server = CloneServer(applicationContext)
+        server.modeLabel = when (mode) {
+            1 -> getString(R.string.ui_clone_mode_snapshot)
+            2 -> getString(R.string.ui_clone_mode_relay)
+            else -> getString(R.string.ui_clone_mode_empty)
+        }
         server.onState = { state ->
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) binding.devStatus.text = state
@@ -638,6 +668,23 @@ class DeviceActivity : AppCompatActivity() {
         cloneServer = server
         binding.cloneButton.isEnabled = false
         lifecycleScope.launch {
+            if (mode == 1) {
+                binding.devStatus.text = getString(R.string.ui_clone_snapshot_reading)
+                val snapshot = LinkedHashMap<UUID, ByteArray>()
+                val gatt = client
+                if (gatt != null) {
+                    for (ch in services.flatMap { it.characteristics }) {
+                        if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) continue
+                        val result = gatt.read(ch)
+                        if (result.ok) result.value?.let { snapshot[ch.uuid] = it.copyOf() }
+                    }
+                }
+                server.snapshot.putAll(snapshot)
+                EventLog.info("CLONE", "снимок значений: ${snapshot.size}")
+            }
+            if (mode == 2) {
+                server.bridge = client
+            }
             val ok = server.start(profile, specs)
             binding.cloneButton.isEnabled = true
             if (ok) {

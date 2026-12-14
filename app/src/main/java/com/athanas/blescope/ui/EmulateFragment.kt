@@ -19,6 +19,7 @@ import com.athanas.blescope.ble.AdvEngine
 import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.ble.NusServer
+import com.athanas.blescope.ble.PacketPreset
 import com.athanas.blescope.ble.PacketPresets
 import com.athanas.blescope.databinding.FragmentEmulateBinding
 import com.athanas.blescope.log.EventLog
@@ -73,7 +74,11 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
     }
 
     private fun setupPresets() {
-        val names = listOf("Свой пакет", "Все шаблоны (ротация 30 с)") + PacketPresets.all.map { it.name }
+        val names = listOf(
+            "Свой пакет",
+            "Все шаблоны (ротация 30 с)",
+            "Только попапы (30 с)"
+        ) + PacketPresets.all.map { it.name }
         binding.presetSpinner.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
@@ -96,8 +101,10 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
                 "Ручной ввод: заполните поля ниже и отправьте."
             position == 1 -> binding.presetDescription.text =
                 "По очереди отправит все ${PacketPresets.all.size} шаблонов за 30 секунд."
+            position == 2 -> binding.presetDescription.text =
+                "Только Fast Pair, Apple Proximity и Microsoft Swift Pair — шаблоны, вызывающие попапы."
             else -> {
-                val preset = PacketPresets.all[position - 2]
+                val preset = PacketPresets.all[position - 3]
                 binding.presetDescription.text = preset.description
                 binding.emulateMfg.setText(preset.manufacturerHex.orEmpty())
                 binding.emulateService.setText(preset.serviceUuids.joinToString(", "))
@@ -128,7 +135,11 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
     private fun startSend() {
         val position = binding.presetSpinner.selectedItemPosition
         if (position == 1) {
-            rotateAllPresets()
+            rotatePresets(PacketPresets.all, "все")
+            return
+        }
+        if (position == 2) {
+            rotatePresets(PacketPresets.all.filter { it.popup }, "попапы")
             return
         }
         val profile = buildProfile(position)
@@ -160,7 +171,11 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
         }
     }
 
-    private fun rotateAllPresets() {
+    private fun rotatePresets(presets: List<PacketPreset>, label: String) {
+        if (presets.isEmpty()) {
+            toast("Нет шаблонов")
+            return
+        }
         advJob?.cancel()
         val rawDwell = binding.rotationSpeedMs.text.toString().toIntOrNull() ?: 800
         val dwell = rawDwell.coerceIn(120, 5000)
@@ -171,13 +186,13 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
         Prefs.rotationDwell = dwell
         binding.emulateStart.isEnabled = false
         binding.emulateStop.isEnabled = true
-        EventLog.info("ADV", "ротация всех шаблонов на 30 секунд, темп ${dwell} мс")
+        EventLog.info("ADV", "ротация шаблонов ($label) на 30 секунд, темп ${dwell} мс")
         advJob = viewLifecycleOwner.lifecycleScope.launch {
             val endAt = System.currentTimeMillis() + 30_000
             var count = 0
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
-                    val preset = PacketPresets.all[count % PacketPresets.all.size]
+                    val preset = presets[count % presets.size]
                     val result = engine.start(
                         preset.toProfile(),
                         connectable = preset.connectable,
@@ -210,8 +225,8 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
     }
 
     private fun buildProfile(position: Int): AdProfile? {
-        if (position >= 2) {
-            return PacketPresets.all[position - 2].toProfile()
+        if (position >= 3) {
+            return PacketPresets.all[position - 3].toProfile()
         }
         val manufacturer = Hex.parse(binding.emulateMfg.text.toString())
         val uuids = binding.emulateService.text.toString()

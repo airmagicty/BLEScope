@@ -425,4 +425,10 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_mute">"Mute"</string>
     <string name="ui_auto_blocked_by_adv">"Автоанализ пропущен: идёт реклама/клон/GATT-сервер. Остановите вещание и повторите."</string>
     <string name="ui_auto_not_connectable">"не подключаемое (adv connectable=false)"</string>
+    <string name="ui_clone_mode_title">"Режим клона (лаборатория)"</string>
+    <string name="ui_clone_mode_message">"Пустой — только UUID/свойства. Снимок — заранее прочитать значения реального устройства и отдавать их. Релей — пересылать чтение/запись/уведомления к реальному устройству. Только собственные устройства."</string>
+    <string name="ui_clone_mode_empty">"Пустой клон (без значений)"</string>
+    <string name="ui_clone_mode_snapshot">"Клон со снимком значений"</string>
+    <string name="ui_clone_mode_relay">"Клон-релей (пересылать GATT)"</string>
+    <string name="ui_clone_snapshot_reading">"Чтение значений для снимка…"</string>
 </resources>

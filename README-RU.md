@@ -50,7 +50,7 @@ app/src/test/…           юнит-тесты парсера, профилей 
 
 Нужны JDK 17 и Android SDK (platform 34, build-tools 34.0.0).
 
-Готовый подписанный release APK лежит в `dist/BLEScope-2.8-release.apk`
+Готовый подписанный release APK лежит в `dist/BLEScope-2.10-release.apk`
 (подпись debug-ключом, устанавливается через `adb install` или обычным
 копированием на телефон с разрешением «установка из неизвестных источников»).
 
