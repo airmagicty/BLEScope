@@ -471,4 +471,6 @@ Manufacturer Data starts with the 2-byte company ID (4C 00 = Apple). Service Dat
     <string name="ui_load_replay_json">"Load replay JSON"</string>
     <string name="ui_replay_json_loaded">"Replay JSON loaded into the editor"</string>
     <string name="ui_replay_json_none">"No saved replay JSON — export it in the Replay lab first"</string>
+    <string name="ui_clone_mode_current">"Current mode: %1$s"</string>
+    <string name="ui_clone_mode_menu">"Clone mode…"</string>
 </resources>

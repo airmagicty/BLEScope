@@ -46,6 +46,7 @@ import com.athanas.blescope.ble.GattClient
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.ble.ProfileStore
+import com.athanas.blescope.ble.ScanCache
 import com.athanas.blescope.databinding.FragmentSearchBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
@@ -516,6 +517,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         target.trackingCount = TrackingStore.observe(
             address, fresh.raw ?: target.raw, fresh.label
         )
+        ScanCache.update(address, target.label, fresh.raw ?: target.raw)
         val instant = Distance.meters(target.rssi, Prefs.txPower)
         target.distance = if (target.distance <= 0.0) instant else target.distance * 0.7 + instant * 0.3
         target.trend = instant - target.distance

@@ -471,4 +471,6 @@ Manufacturer Data — первые 2 байта company ID (4C 00 = Apple) и д
     <string name="ui_load_replay_json">"Загрузить replay JSON"</string>
     <string name="ui_replay_json_loaded">"Replay JSON загружен в редактор"</string>
     <string name="ui_replay_json_none">"Нет сохранённого replay JSON — сначала экспортируйте его в Replay-лаборатории"</string>
+    <string name="ui_clone_mode_current">"Текущий режим: %1$s"</string>
+    <string name="ui_clone_mode_menu">"Режим клона…"</string>
 </resources>

@@ -64,4 +64,9 @@ object Prefs {
     var trilaterationEnabled: Boolean
         get() = prefs.getBoolean("trilateration_enabled", false)
         set(value) = prefs.edit().putBoolean("trilateration_enabled", value).apply()
+
+    /** Режим клона по умолчанию: 0 — пустой, 1 — снимок, 2 — релей. */
+    var cloneMode: Int
+        get() = prefs.getInt("clone_mode", 0).coerceIn(0, 2)
+        set(value) = prefs.edit().putInt("clone_mode", value.coerceIn(0, 2)).apply()
 }

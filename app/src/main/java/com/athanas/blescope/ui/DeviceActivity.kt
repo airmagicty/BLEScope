@@ -44,13 +44,16 @@ import com.athanas.blescope.ble.ProfileStore
 import com.athanas.blescope.ble.Script
 import com.athanas.blescope.ble.ScriptRunner
 import com.athanas.blescope.ble.Scripts
+import com.athanas.blescope.ble.ScanCache
 import com.athanas.blescope.ble.VulnScanner
 import com.athanas.blescope.databinding.ActivityDeviceBinding
 import com.athanas.blescope.databinding.DialogWriteBinding
 import com.athanas.blescope.databinding.DialogMediaBinding
+import com.athanas.blescope.databinding.DialogCloneModeBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
 import com.athanas.blescope.settings.DeviceBook
+import com.athanas.blescope.settings.Prefs
 import com.athanas.blescope.settings.ThemeManager
 import com.athanas.blescope.settings.TrackingStore
 import kotlinx.coroutines.Job
@@ -182,7 +185,11 @@ class DeviceActivity : AppCompatActivity() {
         device = remote
 
         deviceName = cleanName(intent.getStringExtra(EXTRA_NAME))
-        raw = (intent.getStringExtra(EXTRA_RAW) ?: DeviceBook.entry(address)?.rawHex)
+            ?: DeviceBook.entry(address)?.name
+            ?: ScanCache.name(address)
+        raw = (intent.getStringExtra(EXTRA_RAW)
+            ?: DeviceBook.entry(address)?.rawHex
+            ?: ScanCache.raw(address)?.let { Hex.compact(it) })
             ?.let { Hex.parse(it) }
         entries = AdParser.parse(raw)
 
@@ -209,6 +216,10 @@ class DeviceActivity : AppCompatActivity() {
         binding.scriptsButton.setOnClickListener { showScripts() }
         binding.saveProfileButton.setOnClickListener { saveProfile() }
         binding.cloneButton.setOnClickListener { toggleClone() }
+        binding.cloneButton.setOnLongClickListener {
+            showCloneModeDialog()
+            true
+        }
         binding.batteryButton.setOnClickListener { readBattery() }
         binding.mediaButton.setOnClickListener { showMediaDialog() }
         binding.writeCharButton.setOnClickListener { chooseWritableCharacteristic() }
@@ -261,6 +272,10 @@ class DeviceActivity : AppCompatActivity() {
         }
         if (item.itemId == R.id.action_audit) {
             showAuditMenu()
+            return true
+        }
+        if (item.itemId == R.id.action_clone_mode) {
+            showCloneModeDialog()
             return true
         }
         return super.onOptionsItemSelected(item)
@@ -628,17 +643,35 @@ class DeviceActivity : AppCompatActivity() {
             toast(getString(R.string.ui_connect_to_the_device_first))
             return
         }
-        val modes = arrayOf(
+        showCloneModeDialog()
+    }
+
+    private fun showCloneModeDialog() {
+        if (!connected) {
+            toast(getString(R.string.ui_connect_to_the_device_first))
+            return
+        }
+        val ui = DialogCloneModeBinding.inflate(layoutInflater)
+        val labels = arrayOf(
             getString(R.string.ui_clone_mode_empty),
             getString(R.string.ui_clone_mode_snapshot),
             getString(R.string.ui_clone_mode_relay)
         )
-        AlertDialog.Builder(this)
+        ui.cloneCurrentMode.text = getString(R.string.ui_clone_mode_current, labels[Prefs.cloneMode])
+        val dialog = AlertDialog.Builder(this)
             .setTitle(getString(R.string.ui_clone_mode_title))
-            .setMessage(getString(R.string.ui_clone_mode_message))
-            .setItems(modes) { _, which -> requestClone(which) }
+            .setView(ui.root)
             .setNegativeButton(getString(R.string.ui_cancel), null)
-            .show()
+            .create()
+        fun pick(mode: Int) {
+            Prefs.cloneMode = mode
+            dialog.dismiss()
+            requestClone(mode)
+        }
+        ui.btnCloneEmpty.setOnClickListener { pick(0) }
+        ui.btnCloneSnapshot.setOnClickListener { pick(1) }
+        ui.btnCloneRelay.setOnClickListener { pick(2) }
+        dialog.show()
     }
 
     private fun requestClone(mode: Int) {

@@ -10,4 +10,8 @@
         android:id="@+id/action_audit"
         android:title="@string/ui_audit"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_clone_mode"
+        android:title="@string/ui_clone_mode_menu"
+        app:showAsAction="never" />
 </menu>
