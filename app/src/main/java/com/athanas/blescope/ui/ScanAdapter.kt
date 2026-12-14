@@ -29,7 +29,7 @@ class ScanAdapter(
         val device = items[position]
         val b = holder.binding
         b.deviceName.text = device.label
-        b.deviceIcon.setImageResource(iconFor(device.kind))
+        b.deviceIcon.setImageResource(iconFor(device))
         b.deviceAddress.text = device.address
         b.deviceSummary.text = device.summary
         b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
@@ -85,15 +85,23 @@ class ScanAdapter(
         else -> ContextCompat.getColor(context, R.color.rssi_weak)
     }
 
-    private fun iconFor(kind: Knowledge.DeviceKind): Int {
+    private fun iconFor(device: DeviceUi): Int {
         val cyber = Prefs.theme == 3
-        return when (kind) {
+        if (device.isApple) return R.drawable.ic_apple
+        if (device.isWindows) return R.drawable.ic_windows
+        return when (device.kind) {
             Knowledge.DeviceKind.HEADPHONES ->
                 if (cyber) R.drawable.tex_ic_headphones else R.drawable.ic_headphones
+            Knowledge.DeviceKind.SPEAKER ->
+                if (cyber) R.drawable.tex_ic_speaker else R.drawable.ic_speaker
+            Knowledge.DeviceKind.HID ->
+                if (cyber) R.drawable.tex_ic_hid else R.drawable.ic_hid
             Knowledge.DeviceKind.WATCH ->
                 if (cyber) R.drawable.tex_ic_watch else R.drawable.ic_watch
             Knowledge.DeviceKind.TRACKER ->
                 if (cyber) R.drawable.tex_ic_tracker else R.drawable.ic_tracker
+            Knowledge.DeviceKind.COMPUTER -> R.drawable.ic_computer
+            Knowledge.DeviceKind.PHONE -> R.drawable.ic_phone
             else -> if (cyber) R.drawable.tex_ic_device else R.drawable.ic_device
         }
     }

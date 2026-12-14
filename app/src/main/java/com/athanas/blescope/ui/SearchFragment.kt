@@ -19,7 +19,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -33,11 +37,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.athanas.blescope.R
 import com.athanas.blescope.ble.AttackClassifier
+import com.athanas.blescope.ble.AdParser
+import com.athanas.blescope.ble.AdProfile
 import com.athanas.blescope.ble.BleScanner
 import com.athanas.blescope.ble.Distance
 import com.athanas.blescope.ble.GattClient
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.ble.BleUuids
+import com.athanas.blescope.ble.ProfileStore
 import com.athanas.blescope.databinding.FragmentSearchBinding
 import com.athanas.blescope.log.EventLog
 import com.athanas.blescope.settings.AppControl
@@ -102,7 +109,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                         count = 1,
                         raw = null,
                         entries = emptyList(),
-                        classic = true
+                        classic = true,
+                        bluetoothClass = runCatching {
+                            device.bluetoothClass?.deviceClass
+                        }.getOrNull()
                     )
                     rebuild()
                 }
@@ -128,7 +138,19 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.typeFilter.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            arrayOf(getString(R.string.ui_all_types), getString(R.string.ui_headphones), getString(R.string.ui_watches_bands), getString(R.string.ui_trackers))
+            arrayOf(
+                getString(R.string.ui_all_types),
+                getString(R.string.ui_headphones),
+                getString(R.string.ui_speakers),
+                getString(R.string.ui_watches_bands),
+                getString(R.string.ui_trackers),
+                getString(R.string.ui_hid_devices),
+                getString(R.string.ui_computers),
+                getString(R.string.ui_phones),
+                getString(R.string.ui_apple),
+                getString(R.string.ui_windows),
+                getString(R.string.ui_other)
+            )
         )
         binding.typeFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -301,19 +323,73 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             binding.searchStatus.text = getString(R.string.ui_auto_analyze)
             return
         }
+        showAutoScanDialog()
+    }
+
+    private fun showAutoScanDialog() {
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val container = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val duration = EditText(requireContext()).apply {
+            hint = getString(R.string.ui_auto_duration_s)
+            setText("10")
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val maxDevices = EditText(requireContext()).apply {
+            hint = getString(R.string.ui_auto_max_devices)
+            setText("8")
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val analyze = CheckBox(requireContext()).apply {
+            text = getString(R.string.ui_auto_connect_analyze)
+            isChecked = true
+        }
+        val useFilters = CheckBox(requireContext()).apply {
+            text = getString(R.string.ui_auto_use_filters)
+            isChecked = true
+        }
+        container.addView(duration)
+        container.addView(maxDevices)
+        container.addView(analyze)
+        container.addView(useFilters)
+        AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.ui_auto_scan_title))
+            .setView(container)
+            .setPositiveButton(getString(R.string.ui_auto_analyze)) { _, _ ->
+                val seconds = duration.text.toString().toIntOrNull()?.coerceIn(1, 120) ?: 10
+                val limit = maxDevices.text.toString().toIntOrNull()?.coerceIn(1, 30) ?: 8
+                startAutoScan(seconds, limit, analyze.isChecked, useFilters.isChecked)
+            }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun startAutoScan(
+        seconds: Int,
+        maxDevices: Int,
+        analyze: Boolean,
+        useFilters: Boolean
+    ) {
         autoJob = viewLifecycleOwner.lifecycleScope.launch {
             binding.autoAnalyzeButton.setText(R.string.ui_stop)
             try {
-                if (known.isEmpty()) {
-                    startScan()
-                    delay(5000)
-                    stopScan()
-                } else if (scanJob?.isActive == true) {
-                    stopScan()
-                }
-                analyzeKnown()
+                if (scanJob?.isActive == true) stopScan()
+                binding.searchStatus.text = getString(R.string.ui_auto_scanning, seconds)
+                startScan()
+                delay(seconds * 1000L)
+                stopScan()
+                val targets = known.values
+                    .filter { !it.classic && (!useFilters || matches(it)) }
+                    .sortedByDescending { it.rssi }
+                    .take(maxDevices)
+                binding.searchStatus.text = getString(R.string.ui_auto_scan_found, targets.size)
+                if (analyze && targets.isNotEmpty()) analyzeTargets(targets)
+                showAutoScanResult(targets)
             } catch (e: CancellationException) {
-                EventLog.info("AUTO", "автоанализ остановлен")
+                EventLog.info("AUTO", "автоскан остановлен")
                 throw e
             } finally {
                 _binding?.let {
@@ -324,15 +400,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
     }
 
-    private suspend fun analyzeKnown() {
-        val targets = known.values
-            .filter { !it.classic && (it.connectable || !it.name.isNullOrBlank()) }
-            .sortedByDescending { it.rssi }
-            .take(8)
-        if (targets.isEmpty()) {
-            binding.searchStatus.text = getString(R.string.ui_auto_none)
-            return
-        }
+    private suspend fun analyzeTargets(targets: List<DeviceUi>) {
         val deviceAdapter = scanner.adapter
         for ((index, target) in targets.withIndex()) {
             binding.searchStatus.text = getString(
@@ -378,7 +446,48 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             rebuild()
             delay(300)
         }
-        binding.searchStatus.text = getString(R.string.ui_auto_done, targets.size)
+    }
+
+    private fun profileFrom(device: DeviceUi): AdProfile = AdProfile(
+        id = ProfileStore.profileIdFor(device.address),
+        name = device.label,
+        manufacturerHex = device.entries.firstOrNull { it.type == 0xFF }?.let { Hex.format(it.value) },
+        serviceUuids = AdParser.serviceUuids(device.entries),
+        connectable = device.connectable,
+        source = "scan",
+        serviceData = AdParser.serviceData(device.entries)
+    )
+
+    private fun showAutoScanResult(targets: List<DeviceUi>) {
+        val profiles = targets.map { profileFrom(it) }.filter { it.hasPayload() }
+        val skipped = targets.size - profiles.size
+        AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.ui_auto_scan_title))
+            .setMessage(
+                getString(R.string.ui_auto_scan_result, targets.size, profiles.size, skipped)
+            )
+            .setPositiveButton(getString(R.string.ui_save_profiles)) { _, _ ->
+                val saved = ProfileStore.addAll(profiles)
+                toast(getString(R.string.ui_auto_profiles_saved, saved))
+                EventLog.info("AUTO", "сохранено профилей: $saved")
+            }
+            .setNeutralButton(getString(R.string.ui_delete_all_profiles)) { _, _ ->
+                confirmDeleteAllProfiles()
+            }
+            .setNegativeButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun confirmDeleteAllProfiles() {
+        AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.ui_delete_all_profiles))
+            .setMessage(getString(R.string.ui_delete_all_profiles_confirm))
+            .setPositiveButton(getString(R.string.ui_delete_all_profiles)) { _, _ ->
+                val removed = ProfileStore.removeAll()
+                toast(getString(R.string.ui_profiles_deleted, removed))
+            }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
     }
 
     private fun onResult(result: ScanResult) {
@@ -423,13 +532,20 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         if (binding.namedOnly.isChecked && device.name.isNullOrBlank()) return false
         val type = binding.typeFilter.selectedItemPosition
         if (type > 0) {
-            val expected = when (type) {
-                1 -> Knowledge.DeviceKind.HEADPHONES
-                2 -> Knowledge.DeviceKind.WATCH
-                3 -> Knowledge.DeviceKind.TRACKER
-                else -> Knowledge.DeviceKind.OTHER
+            val matched = when (type) {
+                1 -> device.kind == Knowledge.DeviceKind.HEADPHONES
+                2 -> device.kind == Knowledge.DeviceKind.SPEAKER
+                3 -> device.kind == Knowledge.DeviceKind.WATCH
+                4 -> device.kind == Knowledge.DeviceKind.TRACKER
+                5 -> device.kind == Knowledge.DeviceKind.HID
+                6 -> device.kind == Knowledge.DeviceKind.COMPUTER
+                7 -> device.kind == Knowledge.DeviceKind.PHONE
+                8 -> device.isApple
+                9 -> device.isWindows
+                10 -> device.kind == Knowledge.DeviceKind.OTHER
+                else -> true
             }
-            if (device.kind != expected) return false
+            if (!matched) return false
         }
         val query = binding.filterName.text?.toString()?.trim().orEmpty()
         if (query.isEmpty()) return true

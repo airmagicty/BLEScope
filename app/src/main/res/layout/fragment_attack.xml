@@ -177,11 +177,34 @@
             android:layout_height="wrap_content"
             android:textSize="12sp" />
 
-        <Button
-            android:id="@+id/profileDelete"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/ui_delete_profile" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/profileDelete"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/ui_delete_profile"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/profileDeleteAll"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/ui_delete_all_profiles"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

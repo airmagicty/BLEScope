@@ -28,13 +28,15 @@ object ProfileStore {
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = load()
-        if (stored.isEmpty()) {
+        val firstRun = !prefs.getBoolean("initialized", false)
+        if (firstRun && stored.isEmpty()) {
             _profiles.value = defaults()
             persist()
             EventLog.info("PROFILE", "загружены профили по умолчанию: ${defaults().size}")
         } else {
             _profiles.value = stored
         }
+        if (firstRun) prefs.edit().putBoolean("initialized", true).apply()
     }
 
     fun add(profile: AdProfile): Boolean {
@@ -60,6 +62,42 @@ object ProfileStore {
         _profiles.update { list -> list.filterNot { it.id == id } }
         persist()
         EventLog.info("PROFILE", "удалён профиль ${removed.name}")
+    }
+
+    /** Массовое сохранение профилей (из автоскана). Возвращает число добавленных/обновлённых. */
+    fun addAll(profiles: List<AdProfile>): Int {
+        if (profiles.isEmpty()) return 0
+        val current = _profiles.value.toMutableList()
+        var added = 0
+        profiles.forEach { profile ->
+            if (!profile.isValid()) return@forEach
+            val index = current.indexOfFirst { it.id == profile.id }
+            if (index >= 0) {
+                if (!current[index].hasPayload() && profile.hasPayload()) {
+                    current[index] = profile
+                    added++
+                }
+            } else {
+                current += profile
+                added++
+            }
+        }
+        if (added > 0) {
+            _profiles.value = current
+            persist()
+            EventLog.info("PROFILE", "массово сохранено профилей: $added")
+        }
+        return added
+    }
+
+    /** Удалить все профили. */
+    fun removeAll(): Int {
+        val count = _profiles.value.size
+        if (count == 0) return 0
+        _profiles.value = emptyList()
+        persist()
+        EventLog.warn("PROFILE", "удалены все профили: $count")
+        return count
     }
 
     fun byId(id: String): AdProfile? = _profiles.value.firstOrNull { it.id == id }

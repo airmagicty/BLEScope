@@ -176,7 +176,11 @@ class DeviceActivity : AppCompatActivity() {
             deviceName,
             AdParser.companyId(entries),
             AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) },
-            AdParser.fastPairModel(entries)
+            AdParser.fastPairModel(entries),
+            runCatching { device.bluetoothClass?.deviceClass }.getOrNull(),
+            entries.firstOrNull { it.type == 0x19 && it.value.size >= 2 }?.let {
+                (it.value[0].toInt() and 0xFF) or ((it.value[1].toInt() and 0xFF) shl 8)
+            }
         )
         binding.devStatus.text = getString(R.string.ui_disconnected)
 

@@ -11,7 +11,7 @@ import java.util.UUID
  */
 object Knowledge {
 
-    enum class DeviceKind { HEADPHONES, WATCH, TRACKER, OTHER }
+    enum class DeviceKind { HEADPHONES, SPEAKER, WATCH, TRACKER, HID, COMPUTER, PHONE, OTHER }
 
     private val companies = HashMap<Int, String>(4096)
     private val services = HashMap<Int, String>(128)
@@ -97,49 +97,130 @@ object Knowledge {
         name: String?,
         companyId: Int?,
         serviceUuids: List<UUID>,
-        fastPairModel: Int?
+        fastPairModel: Int?,
+        bluetoothClass: Int? = null,
+        appearance: Int? = null
     ): String {
         val vendor = companyId?.let { vendorShort(it) }
         val fpName = fastPairModel?.let { fastPairName(it) }
-        val lower = name?.lowercase(Locale.ROOT).orEmpty()
-        val kind = when {
-            fpName != null -> "Fast Pair: $fpName"
-            lower.contains("wh-") || lower.contains("wf-") || lower.contains("headphone") ||
-                lower.contains("buds") || lower.contains("earbud") || lower.contains("airpods") ->
-                "наушники"
-            lower.contains("watch") || lower.contains("band") || lower.contains("mi band") ->
-                "часы/браслет"
-            lower.contains("speaker") || lower.contains("srs-") || lower.contains("flip ") ->
-                "колонка"
-            lower.contains("tv") || lower.contains("bravia") -> "телевизор"
-            serviceUuids.any { shortValue(it) == 0x1812 } -> "HID-устройство"
-            serviceUuids.any { shortValue(it) == 0x180D } -> "пульсометр"
-            serviceUuids.any { shortValue(it) == 0x1809 } -> "термометр"
-            else -> null
+        val kind = deviceKind(name, fpName, serviceUuids, companyId, bluetoothClass, appearance)
+        val kindLabel = when (kind) {
+            DeviceKind.HEADPHONES -> "наушники/гарнитура"
+            DeviceKind.SPEAKER -> "колонка/динамик"
+            DeviceKind.WATCH -> "часы/браслет"
+            DeviceKind.TRACKER -> "трекер"
+            DeviceKind.HID -> "клавиатура/мышь (HID)"
+            DeviceKind.COMPUTER -> "ПК/ноутбук"
+            DeviceKind.PHONE -> "телефон"
+            DeviceKind.OTHER -> null
         }
+        val vendorLabel = when {
+            isApple(companyId, name) -> "Apple"
+            isWindows(companyId, name, bluetoothClass) -> "Windows"
+            else -> vendor
+        }
+        val prefix = fpName?.let { "Fast Pair: $it" }
         return when {
-            kind != null && vendor != null -> "$kind · $vendor"
-            kind != null -> kind
-            vendor != null -> vendor
+            prefix != null && vendorLabel != null -> "$prefix · $vendorLabel"
+            prefix != null -> prefix
+            kindLabel != null && vendorLabel != null -> "$kindLabel · $vendorLabel"
+            kindLabel != null -> kindLabel
+            vendorLabel != null -> vendorLabel
             else -> "тип не определён"
         }
+    }
+
+    fun isApple(companyId: Int?, name: String?): Boolean {
+        if (companyId == 0x004C) return true
+        val text = name.orEmpty().lowercase(Locale.ROOT)
+        return text.containsAny("airpods", "iphone", "ipad", "macbook", "imac", "apple", "beats")
+    }
+
+    fun isWindows(companyId: Int?, name: String?, bluetoothClass: Int? = null): Boolean {
+        if (companyId == 0x0006) return true
+        val text = name.orEmpty().lowercase(Locale.ROOT)
+        if (text.containsAny("desktop-", "laptop-", "windows", "win-", "surface", "thinkpad")) {
+            return true
+        }
+        return bluetoothClass != null &&
+            bluetoothClass.and(0x1F00) == 0x0100 &&
+            text.containsAny("desktop", "laptop", "pc")
     }
 
     fun deviceKind(
         name: String?,
         fastPairName: String?,
-        serviceUuids: List<UUID>
+        serviceUuids: List<UUID>,
+        companyId: Int? = null,
+        bluetoothClass: Int? = null,
+        appearance: Int? = null
     ): DeviceKind {
         val text = (name.orEmpty() + " " + fastPairName.orEmpty()).lowercase(Locale.ROOT)
+        val services = serviceUuids.map { shortValue(it) }
+        val major = bluetoothClass?.and(0x1F00) ?: 0
+        val minor = bluetoothClass?.and(0x3F) ?: 0
+
+        val hidWords = arrayOf(
+            "keyboard", "mouse", "keychron", "logitech", "mx keys", "mx master", "razer",
+            "g915", "k380", "k400", "magic keyboard", "magic mouse", "trackpad",
+            "gamepad", "controller", "dualsense", "xbox", "8bitdo", "hid",
+            "клавиатур", "мыш", "геймпад", "джойстик", "пульт", "remote"
+        )
+        val trackerWords = arrayOf(
+            "tracker", "airtag", "smarttag", "chipolo", "tile", "locator", "find my", "метк"
+        )
+        val watchWords = arrayOf(
+            "watch", "band", "amazfit", "garmin", "fitbit", "mi band", "galaxy watch",
+            "apple watch", "часы", "браслет"
+        )
+        val speakerWords = arrayOf(
+            "speaker", "soundbar", "srs-", "flip", "charge", "boombox", "partybox",
+            "xtreme", "jbl go", "jbl clip", "jbl pulse", "jbl bar", "clip", "emberton",
+            "woburn", "stanmore", "acton", "soundlink", "motion", "flare", "boom",
+            "rave", "megaboom", "marshall emberton", "marshall woburn", "marshall stanmore",
+            "marshall acton", "homepod", "yandex station", "колонк", "динамик",
+            "аудиосистем", "portable audio", "speakerphone", "uxbridge", "kilburn", "tufton",
+            "stockwell", "middleton", "r1280", "s1000", "m230", "s880", "s360"
+        )
+        val headWords = arrayOf(
+            "headphone", "headset", "earbud", "airpods", "buds", "wh-", "wf-", "wi-",
+            "tws", "earphone", "tune", "enco", "freebuds", "liberty", "quietcomfort",
+            "qc35", "qc45", "soundcore life", "soundcore space", "marshall major",
+            "marshall minor", "marshall mid", "sennheiser", "momentum", "hd 4", "pxc",
+            "jabra", "plantronics", "w820", "w830", "w800", "wh950", "w600",
+            "jbl live", "jbl tour", "jbl quantum", "jbl wave", "jbl endurance", "jbl reflect",
+            "ult wear", "гарнитур", "наушник"
+        )
+        val computerWords = arrayOf(
+            "desktop-", "desktop", "laptop", "macbook", "imac", "thinkpad", "windows",
+            "win-", "pc-", "computer", "surface", "xps", "latitude", "inspiron",
+            "ноутбук", "компьютер", "пк"
+        )
+        val phoneWords = arrayOf(
+            "iphone", "ipad", "galaxy", "pixel", "redmi", "xiaomi", "oneplus", "huawei",
+            "phone", "смартфон", "телефон"
+        )
+
         return when {
-            text.containsAny(
-                "tracker", "airtag", "smarttag", "chipolo", "tile", "locator", "find my"
-            ) -> DeviceKind.TRACKER
-            text.containsAny("watch", "band", "amazfit", "garmin", "fitbit") -> DeviceKind.WATCH
-            text.containsAny(
-                "buds", "headphone", "earbud", "airpods", "wh-", "wf-", "speaker",
-                "soundbar", "freebuds", "enco", "tws"
-            ) -> DeviceKind.HEADPHONES
+            text.containsAny(*hidWords) || 0x1812 in services || appearance == 0x03C0 ->
+                DeviceKind.HID
+            text.containsAny(*trackerWords) -> DeviceKind.TRACKER
+            text.containsAny(*watchWords) || appearance == 0x00C0 || major == 0x0700 ->
+                DeviceKind.WATCH
+            text.containsAny(*speakerWords) && !text.containsAny(*headWords) ->
+                DeviceKind.SPEAKER
+            text.containsAny(*headWords) -> DeviceKind.HEADPHONES
+            text.containsAny("jbl") && !text.containsAny("tune", "live", "tour", "quantum") ->
+                DeviceKind.SPEAKER
+            text.containsAny(*computerWords) || major == 0x0100 || appearance == 0x0080 ->
+                DeviceKind.COMPUTER
+            text.containsAny(*phoneWords) || major == 0x0200 || appearance == 0x0040 ->
+                DeviceKind.PHONE
+            major == 0x0400 ->
+                if (minor in setOf(0x04, 0x08, 0x10, 0x18)) DeviceKind.HEADPHONES
+                else DeviceKind.SPEAKER
+            major == 0x0500 -> DeviceKind.HID
+            appearance in setOf(0x0840, 0x0880, 0x08C0) -> DeviceKind.SPEAKER
             else -> DeviceKind.OTHER
         }
     }

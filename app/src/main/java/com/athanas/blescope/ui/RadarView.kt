@@ -228,10 +228,14 @@ class RadarView @JvmOverloads constructor(
                     else -> ""
                 }
                 val symbol = when (blip.kind) {
-                    Knowledge.DeviceKind.HEADPHONES -> "🎧"
-                    Knowledge.DeviceKind.WATCH -> "⌚"
-                    Knowledge.DeviceKind.TRACKER -> "📍"
-                    else -> "•"
+                    Knowledge.DeviceKind.HEADPHONES -> "\uD83C\uDFA7"
+                    Knowledge.DeviceKind.SPEAKER -> "\uD83D\uDD0A"
+                    Knowledge.DeviceKind.WATCH -> "\u231A"
+                    Knowledge.DeviceKind.TRACKER -> "\uD83D\uDCCD"
+                    Knowledge.DeviceKind.HID -> "\u2328"
+                    Knowledge.DeviceKind.COMPUTER -> "\uD83D\uDCBB"
+                    Knowledge.DeviceKind.PHONE -> "\uD83D\uDCF1"
+                    else -> "\u2022"
                 }
                 canvas.drawText(
                     "$symbol ${blip.label.take(13)}$arrow",

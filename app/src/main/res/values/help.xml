@@ -5,10 +5,10 @@
 Use BLEScope on your own devices and test benches. It is not a jamming or interception tool.<br/><br/>
 
 <b>SEARCH</b><br/>
-List and map show the same devices and switch with one tap (the choice is remembered). Filters: name/address, named-only, device type, RSSI. «BR/EDR» starts classic Bluetooth discovery; tap a classic row to request pairing or run SDP service discovery. Tap a BLE row or map marker to open device control. Distance is an RSSI estimate (±50%); pinch zooms the map, double tap resets to 30 m. Calibration keeps the phone 1 m from the beacon for 10 s.<br/><br/>
+List and map show the same devices and switch with one tap (the choice is remembered). Filters: name/address, named-only, device type, RSSI. «BR/EDR» starts classic Bluetooth discovery; tap a classic row to request pairing or run SDP service discovery. Tap a BLE row or map marker to open device control. Distance is an RSSI estimate (±50%); pinch zooms the map, double tap resets to 30 m. Calibration keeps the phone 1 m from the beacon for 10 s. Device types: headphones/headsets, speakers, watches, trackers, keyboards/mice (HID), PCs/laptops, phones, Apple, Windows, other; list icons follow type and vendor.<br/><br/>
 
-<b>AUTO-ANALYZE</b><br/>
-The «Auto-analyze» button in Search scans for 5 seconds if needed, then connects to up to 8 devices one by one, discovers services and shows counts of services, characteristics, readable and writable characteristics in each device card. Press again to stop.<br/><br/>
+<b>AUTO-SCAN</b><br/>
+«Auto-scan» in Search opens parameters: scan duration (1–120 s), max devices, whether to connect/analyze, and whether to use the filters currently shown (name/address, named-only, type, RSSI). After the scan it connects to the selected devices (optional), shows counts of services/characteristics, and offers to save all found profiles for Attack at once or delete all saved profiles. The Attack tab also has «Delete all profiles». Press the button again to stop.<br/><br/>
 
 <b>TRILATERATION (2–3 POINTS)</b><br/>
 Enable it in Settings → Experimental features, then open it from Search or Settings. Select a device, capture Point A, move the phone a known distance and capture B; add C for a unique result. Enter AB/AC distances and angles (degrees from the X axis, counter-clockwise), then «Recalculate map». Two points give two mirrored candidates; three points give a least-squares solution. RSSI-based distances are approximate.<br/><br/>

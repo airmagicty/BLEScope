@@ -54,6 +54,25 @@ transparent background, centred, no text, minimal cyberpunk HUD style».
 - `ic_device.png` — generic Bluetooth rune
 Usage: device list and map markers (currently vector icons in res/drawable).
 
+## 6a. Additional device icons (v2.6) — 512×512 each (transparent)
+
+Common suffix: «flat neon line icon, cyan (#00E5FF) 6px stroke with a thin magenta
+accent, subtle outer glow, transparent background, centred, no text, no watermark,
+minimal cyberpunk HUD style, 1:1». Generate 3 variants and pick the cleanest silhouette.
+
+Prompts for Astra / image generator:
+- `tex_ic_speaker.png` — «portable Bluetooth speaker, rounded rectangular body, visible driver circles, side handle, neon outline».
+- `tex_ic_headphones.png` — «over-ear headphones, headband arc and two ear cups, simple side or front view, neon outline».
+- `tex_ic_hid.png` — «compact keyboard and mouse side by side, simplified key grid, neon outline».
+- `tex_ic_computer.png` — «desktop monitor with stand plus a small laptop silhouette, neon outline».
+- `tex_ic_phone.png` — «smartphone outline, rounded corners, tiny screen notch, neon outline».
+- `tex_ic_apple.png` — «minimalist stylised apple silhouette with a leaf, single solid glyph, clean edge, no lettering».
+- `tex_ic_windows.png` — «minimalist four-pane window glyph, perspective-skewed panes, single solid glyph, no lettering».
+
+Usage: map them in `ScanAdapter.iconFor()` when `Prefs.theme == 3`; keep the vector
+fallbacks in `res/drawable/` (`ic_speaker`, `ic_hid`, `ic_computer`, `ic_phone`,
+`ic_apple`, `ic_windows`) so the app builds without textures.
+
 ## 7. `splash.png` — 1080×1920 (opaque)
 Prompt: «Cyberpunk splash screen, black background, centred abstract Bluetooth rune
 made of glowing cyan and magenta circuit traces, converging grid, glitch fragments,

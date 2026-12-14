@@ -60,6 +60,7 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
         binding.cloneStart.setOnClickListener { withPermissions { startClone() } }
         binding.cloneStop.setOnClickListener { stopClone() }
         binding.profileDelete.setOnClickListener { pickForDelete() }
+        binding.profileDeleteAll.setOnClickListener { confirmDeleteAllProfiles() }
         AppControl.register("attack") {
             stopSpam()
             stopClone()
@@ -160,6 +161,25 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
                     .show()
             }
             .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun confirmDeleteAllProfiles() {
+        if (ProfileStore.profiles.value.isEmpty()) {
+            toast(getString(R.string.ui_no_profiles))
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.ui_delete_all_profiles))
+            .setMessage(getString(R.string.ui_delete_all_profiles_confirm))
+            .setPositiveButton(getString(R.string.ui_delete_all_profiles)) { _, _ ->
+                selectedIds.clear()
+                cloneId = null
+                val removed = ProfileStore.removeAll()
+                toast(getString(R.string.ui_profiles_deleted, removed))
+                refreshProfiles(ProfileStore.profiles.value)
+            }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
     }
 

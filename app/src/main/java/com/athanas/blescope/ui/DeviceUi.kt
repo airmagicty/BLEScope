@@ -20,7 +20,8 @@ class DeviceUi(
     val classic: Boolean = false,
     val connectable: Boolean = true,
     var analysis: String? = null,
-    var trackingCount: Int = 0
+    var trackingCount: Int = 0,
+    val bluetoothClass: Int? = null
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"
@@ -38,11 +39,28 @@ class DeviceUi(
     val label: String
         get() = name ?: fastPairLabel ?: vendor ?: "id ${address.takeLast(5)}"
 
+    val companyId: Int?
+        get() = AdParser.companyId(entries)
+
+    val appearance: Int?
+        get() = entries.firstOrNull { it.type == 0x19 && it.value.size >= 2 }?.let {
+            (it.value[0].toInt() and 0xFF) or ((it.value[1].toInt() and 0xFF) shl 8)
+        }
+
+    val isApple: Boolean
+        get() = Knowledge.isApple(companyId, name)
+
+    val isWindows: Boolean
+        get() = Knowledge.isWindows(companyId, name, bluetoothClass)
+
     val kind: Knowledge.DeviceKind
         get() = Knowledge.deviceKind(
             name,
             fastPairLabel,
-            AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) }
+            AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) },
+            companyId,
+            bluetoothClass,
+            appearance
         )
 
     val summary: String
@@ -99,7 +117,8 @@ class DeviceUi(
                 count = 1,
                 raw = raw,
                 entries = entries,
-                connectable = result.isConnectable
+                connectable = result.isConnectable,
+                bluetoothClass = runCatching { result.device.bluetoothClass?.deviceClass }.getOrNull()
             )
         }
 
