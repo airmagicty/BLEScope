@@ -8,6 +8,8 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
@@ -53,6 +55,7 @@ import com.athanas.blescope.settings.ThemeManager
 import com.athanas.blescope.settings.TrackingStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.io.File
@@ -60,6 +63,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.json.JSONObject
+import org.json.JSONArray
 
 @SuppressLint("MissingPermission")
 class DeviceActivity : AppCompatActivity() {
@@ -96,6 +100,13 @@ class DeviceActivity : AppCompatActivity() {
     private val backupValues = LinkedHashMap<String, ByteArray>()
     private var lastAuditReport: LinkedHashMap<String, String>? = null
     private var lastReadSnapshot: LinkedHashMap<String, ByteArray>? = null
+    private val replaySteps = java.util.concurrent.CopyOnWriteArrayList<ReplayStep>()
+    @Volatile private var suppressWriteRecording = false
+    private data class ReplayStep(
+        val uuid: UUID,
+        val value: ByteArray,
+        val withResponse: Boolean
+    )
     private var lastPairingVariant: Int? = null
     private val bondReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -238,7 +249,11 @@ class DeviceActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.action_favorite) {
-            val favorite = DeviceBook.toggleFavorite(device.address, deviceName ?: device.address)
+            val favorite = DeviceBook.toggleFavorite(
+                device.address,
+                deviceName ?: device.address,
+                raw?.let { Hex.compact(it) }
+            )
             toast(if (favorite) getString(R.string.ui_added_to_favourites) else getString(R.string.ui_removed_from_favourites))
             EventLog.info("BOOK", getString(R.string.ui_favourite, device.address, favorite))
             invalidateOptionsMenu()
@@ -429,12 +444,18 @@ class DeviceActivity : AppCompatActivity() {
         }
         if (client != null) return
         val gatt = GattClient(applicationContext)
-            gatt.onNotification = { ch, value ->
-                runOnUiThread {
-                    onNotify(ch, value)
-                    cloneServer?.forwardNotification(ch.uuid, value)
-                }
+        gatt.onNotification = { ch, value ->
+            runOnUiThread {
+                onNotify(ch, value)
+                cloneServer?.forwardNotification(ch.uuid, value)
             }
+        }
+        gatt.onWrite = { ch, value, withResponse ->
+            if (!suppressWriteRecording) {
+                replaySteps += ReplayStep(ch.uuid, value.copyOf(), withResponse)
+                if (replaySteps.size > 50) replaySteps.removeAt(0)
+            }
+        }
         gatt.onDisconnected = {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) handleDisconnected()
@@ -545,6 +566,7 @@ class DeviceActivity : AppCompatActivity() {
 
     private fun handleDisconnected() {
         connected = false
+        suppressWriteRecording = false
         subscribed.clear()
         services = emptyList()
         stopClone()
@@ -669,31 +691,43 @@ class DeviceActivity : AppCompatActivity() {
         cloneServer = server
         binding.cloneButton.isEnabled = false
         lifecycleScope.launch {
-            if (mode == 1) {
-                binding.devStatus.text = getString(R.string.ui_clone_snapshot_reading)
-                val snapshot = LinkedHashMap<UUID, ByteArray>()
-                val gatt = client
-                if (gatt != null) {
-                    for (ch in services.flatMap { it.characteristics }) {
-                        if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) continue
-                        val result = gatt.read(ch)
-                        if (result.ok) result.value?.let { snapshot[ch.uuid] = it.copyOf() }
+            var ok = false
+            var error: String? = null
+            try {
+                if (mode == 1) {
+                    binding.devStatus.text = getString(R.string.ui_clone_snapshot_reading)
+                    val snapshot = LinkedHashMap<UUID, ByteArray>()
+                    val gatt = client
+                    if (gatt != null) {
+                        for (ch in services.flatMap { it.characteristics }) {
+                            if (ch.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0) continue
+                            val result = gatt.read(ch)
+                            if (result.ok) result.value?.let { snapshot[ch.uuid] = it.copyOf() }
+                        }
                     }
+                    server.snapshot.putAll(snapshot)
+                    EventLog.info("CLONE", "снимок значений: ${snapshot.size}")
                 }
-                server.snapshot.putAll(snapshot)
-                EventLog.info("CLONE", "снимок значений: ${snapshot.size}")
+                if (mode == 2) {
+                    server.bridge = client
+                }
+                ok = server.start(profile, specs)
+            } catch (e: Exception) {
+                error = e.message
+                EventLog.error("CLONE", "ошибка запуска клона", throwable = e)
+            } finally {
+                binding.cloneButton.isEnabled = true
             }
-            if (mode == 2) {
-                server.bridge = client
-            }
-            val ok = server.start(profile, specs)
-            binding.cloneButton.isEnabled = true
             if (ok) {
                 binding.cloneButton.text = getString(R.string.ui_stop_clone)
                 EventLog.info("CLONE", getString(R.string.ui_clone_started))
             } else {
                 cloneServer = null
-                toast(getString(R.string.ui_clone_failed))
+                binding.cloneButton.isEnabled = true
+                toast(
+                    if (!error.isNullOrBlank()) error
+                    else getString(R.string.ui_clone_failed)
+                )
             }
         }
     }
@@ -829,6 +863,8 @@ class DeviceActivity : AppCompatActivity() {
             getString(R.string.ui_audit_tracking),
             getString(R.string.ui_audit_cve),
             getString(R.string.ui_audit_snapshot),
+            getString(R.string.ui_audit_replay_lab),
+            getString(R.string.ui_audit_fuzzer),
             getString(R.string.ui_audit_export)
         )
         AlertDialog.Builder(this)
@@ -841,7 +877,9 @@ class DeviceActivity : AppCompatActivity() {
                     3 -> showTrackingInfo()
                     4 -> showCveInfo()
                     5 -> captureSnapshot()
-                    6 -> showLastAudit()
+                    6 -> showReplayLab()
+                    7 -> showFuzzerCharPicker()
+                    8 -> showLastAudit()
                 }
             }
             .setNegativeButton(getString(R.string.ui_close), null)
@@ -861,6 +899,252 @@ class DeviceActivity : AppCompatActivity() {
             }
             .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
+    }
+
+    private fun showReplayLab() {
+        if (!connected || client == null) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val count = replaySteps.size
+        val items = arrayOf(
+            getString(R.string.ui_replay_last),
+            getString(R.string.ui_replay_all, count),
+            getString(R.string.ui_replay_export),
+            getString(R.string.ui_replay_clear)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_replay_title))
+            .setMessage(getString(R.string.ui_replay_hint, count))
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        val last = replaySteps.lastOrNull()
+                        if (last == null) toast(getString(R.string.ui_replay_empty))
+                        else confirmReplay(listOf(last))
+                    }
+                    1 -> if (replaySteps.isEmpty()) {
+                        toast(getString(R.string.ui_replay_empty))
+                    } else {
+                        confirmReplay(replaySteps.toList())
+                    }
+                    2 -> exportReplay()
+                    3 -> {
+                        replaySteps.clear()
+                        toast(getString(R.string.ui_replay_cleared))
+                    }
+                }
+            }
+            .setNegativeButton(getString(R.string.ui_close), null)
+            .show()
+    }
+
+    private fun confirmReplay(steps: List<ReplayStep>) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_replay_title))
+            .setMessage(getString(R.string.ui_replay_confirm, steps.size))
+            .setPositiveButton(getString(R.string.ui_continue)) { _, _ -> performReplay(steps) }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun performReplay(steps: List<ReplayStep>) {
+        val gatt = client ?: run {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        lifecycleScope.launch {
+            binding.devStatus.text = getString(R.string.ui_replay_running)
+            suppressWriteRecording = true
+            var ok = 0
+            var failed = 0
+            for (step in steps) {
+                val ch = services.flatMap { it.characteristics }.firstOrNull { it.uuid == step.uuid }
+                if (ch == null) {
+                    failed++
+                    EventLog.warn("REPLAY", "${step.uuid}: характеристика не найдена")
+                    continue
+                }
+                val result = gatt.write(ch, step.value, step.withResponse)
+                if (result.ok) {
+                    ok++
+                    EventLog.info("REPLAY", "${BleUuids.short(ch.uuid)}: ${Hex.format(step.value)}")
+                } else {
+                    failed++
+                    EventLog.warn("REPLAY", "${BleUuids.short(ch.uuid)}: ${GattStatus.describe(result.status)}")
+                }
+                delay(250)
+            }
+            suppressWriteRecording = false
+            binding.devStatus.text = getString(R.string.ui_replay_done, ok, failed)
+            showBatteryInfo(
+                getString(R.string.ui_replay_title),
+                getString(R.string.ui_replay_done, ok, failed)
+            )
+        }
+    }
+
+    private fun exportReplay() {
+        if (replaySteps.isEmpty()) {
+            toast(getString(R.string.ui_replay_empty))
+            return
+        }
+        val array = JSONArray()
+        replaySteps.forEach { step ->
+            array.put(JSONObject().apply {
+                put("op", "write")
+                put("uuid", step.uuid.toString())
+                put("hex", Hex.format(step.value))
+                put("withResponse", step.withResponse)
+            })
+            array.put(JSONObject().apply {
+                put("op", "delay")
+                put("ms", 250)
+            })
+        }
+        val json = array.toString(2)
+        prefs.edit().putString("last_replay_json", json).apply()
+        val dir = File(getExternalFilesDir(null), "replay").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val file = File(dir, "replay-$stamp.json")
+        runCatching { file.writeText(json) }
+        runCatching {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("BLEScope replay", json))
+        }
+        EventLog.info("REPLAY", "экспорт ${replaySteps.size} команд: ${file.absolutePath}")
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_replay_title))
+            .setMessage(getString(R.string.ui_replay_exported, file.absolutePath))
+            .setPositiveButton(getString(R.string.ui_ok), null)
+            .show()
+    }
+
+    private fun showFuzzerCharPicker() {
+        if (!connected || client == null) {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val writable = services.flatMap { it.characteristics }.filter { hasWrite(it) }
+        if (writable.isEmpty()) {
+            toast(getString(R.string.ui_fuzzer_no_write))
+            return
+        }
+        val labels = writable.map { Knowledge.characteristicLabel(it.uuid) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.ui_fuzzer_select_char))
+            .setItems(labels) { _, which -> showFuzzerValues(writable[which]) }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun showFuzzerValues(ch: BluetoothGattCharacteristic) {
+        val readable = ch.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+        val warning = getString(R.string.ui_fuzzer_warning) +
+            if (!readable) "\n\n" + getString(R.string.ui_fuzzer_no_backup) else ""
+        val input = EditText(this).apply {
+            hint = getString(R.string.ui_fuzzer_values_hint)
+            setText("00, 01, 02, FF, 0000, 0001, 0100, FFFF")
+            inputType = InputType.TYPE_CLASS_TEXT
+            typeface = Typeface.MONOSPACE
+        }
+        AlertDialog.Builder(this)
+            .setTitle(
+                getString(R.string.ui_fuzzer_title) + "\n" +
+                    Knowledge.characteristicLabel(ch.uuid)
+            )
+            .setMessage(warning)
+            .setView(input)
+            .setPositiveButton(getString(R.string.ui_fuzzer_start)) { _, _ ->
+                startFuzzer(ch, input.text.toString())
+            }
+            .setNegativeButton(getString(R.string.ui_cancel), null)
+            .show()
+    }
+
+    private fun startFuzzer(ch: BluetoothGattCharacteristic, raw: String) {
+        val candidates = raw.split(Regex("[,\\s]+"))
+            .filter { it.isNotBlank() }
+            .mapNotNull { Hex.parse(it) }
+            .filter { it.size in 1..32 }
+            .take(16)
+        if (candidates.isEmpty()) {
+            toast(getString(R.string.ui_fuzzer_invalid))
+            return
+        }
+        val gatt = client ?: run {
+            toast(getString(R.string.ui_connect_first))
+            return
+        }
+        val readable = ch.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0
+        val withResponse = ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+        lifecycleScope.launch {
+            suppressWriteRecording = true
+            try {
+                binding.devStatus.text = getString(R.string.ui_fuzzer_running)
+                var backup: ByteArray? = null
+                if (readable) {
+                    val result = gatt.read(ch)
+                    if (result.ok) backup = result.value?.copyOf()
+                }
+                val lines = ArrayList<String>()
+                lines += getString(
+                    R.string.ui_fuzzer_backup,
+                    backup?.let { Hex.format(it) } ?: "—"
+                )
+                for (candidate in candidates) {
+                    val write = gatt.write(ch, candidate, withResponse)
+                    var readback = "—"
+                    if (write.ok && readable) {
+                        val read = gatt.read(ch)
+                        readback = if (read.ok) {
+                            val value = read.value ?: ByteArray(0)
+                            Hex.format(value) + if (value.contentEquals(candidate)) " ==" else " !="
+                        } else {
+                            "err ${read.status}"
+                        }
+                    }
+                    lines += getString(
+                        R.string.ui_fuzzer_line,
+                        Hex.format(candidate),
+                        if (write.ok) "OK" else "err ${write.status}",
+                        readback
+                    )
+                    EventLog.info(
+                        "FUZZ",
+                        "${BleUuids.short(ch.uuid)} <- ${Hex.format(candidate)}: " +
+                            (if (write.ok) "write OK" else GattStatus.describe(write.status)) +
+                            "; readback=$readback"
+                    )
+                    delay(200)
+                }
+                if (backup != null) {
+                    val restore = gatt.write(ch, backup, withResponse)
+                    var verify = ""
+                    if (restore.ok && readable) {
+                        val read = gatt.read(ch)
+                        verify = if (read.ok) {
+                            if (read.value?.contentEquals(backup) == true) " (verified)" else " (diff)"
+                        } else {
+                            " (read err)"
+                        }
+                    }
+                    lines += getString(
+                        R.string.ui_fuzzer_restore,
+                        if (restore.ok) "OK" else "err ${restore.status}",
+                        verify
+                    )
+                } else {
+                    lines += getString(R.string.ui_fuzzer_no_backup)
+                }
+                val report = lines.joinToString("\n")
+                EventLog.info("FUZZ", report.replace("\n", "; "))
+                binding.devStatus.text = getString(R.string.ui_fuzzer_done, candidates.size)
+                showBatteryInfo(getString(R.string.ui_fuzzer_title), report)
+            } finally {
+                suppressWriteRecording = false
+            }
+        }
     }
 
     private fun showLastAudit() {
@@ -1062,6 +1346,7 @@ class DeviceActivity : AppCompatActivity() {
     private fun performAudit(gatt: GattClient) {
         lifecycleScope.launch {
             binding.devStatus.text = getString(R.string.ui_audit_running)
+            suppressWriteRecording = true
             val report = LinkedHashMap<String, String>()
             val chars = services.flatMap { it.characteristics }
             val readable = chars.filter {
@@ -1172,6 +1457,7 @@ class DeviceActivity : AppCompatActivity() {
                 "AUDIT",
                 report.entries.joinToString("; ") { "${it.key}=${it.value}" }
             )
+            suppressWriteRecording = false
             if (!isFinishing && !isDestroyed) {
                 binding.devStatus.text = getString(R.string.ui_audit_done)
                 adapter.rows = buildRows()
@@ -1250,6 +1536,7 @@ class DeviceActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             binding.devStatus.text = getString(R.string.ui_reading_all)
+            suppressWriteRecording = true
             var read = 0
             var backedUp = 0
             for (ch in services.flatMap { it.characteristics }) {
@@ -1280,6 +1567,7 @@ class DeviceActivity : AppCompatActivity() {
                     )
                 }
             }
+            suppressWriteRecording = false
             if (!isFinishing && !isDestroyed) {
                 binding.devStatus.text = getString(R.string.ui_write_all_done, ok, failed)
                 showBatteryInfo(
@@ -1300,6 +1588,7 @@ class DeviceActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
+            suppressWriteRecording = true
             val all = services.flatMap { it.characteristics }
             var ok = 0
             var failed = 0
@@ -1316,6 +1605,7 @@ class DeviceActivity : AppCompatActivity() {
                     )
                 }
             }
+            suppressWriteRecording = false
             if (!isFinishing && !isDestroyed) {
                 binding.devStatus.text = getString(R.string.ui_restore_done, ok, failed)
                 showBatteryInfo(
@@ -1488,7 +1778,7 @@ class DeviceActivity : AppCompatActivity() {
             typeface = Typeface.MONOSPACE
             setPadding(24, 16, 24, 16)
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setCustomTitle(scriptHeader(getString(R.string.ui_custom_json_script)))
             .setView(input)
             .setPositiveButton(getString(R.string.ui_run)) { _, _ ->
@@ -1501,7 +1791,26 @@ class DeviceActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton(getString(R.string.ui_cancel), null)
-            .show()
+            .setNeutralButton(getString(R.string.ui_load_replay_json), null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val saved = prefs.getString("last_replay_json", null)
+                val clip = runCatching {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+                }.getOrNull()
+                val text = saved?.takeIf { it.isNotBlank() }
+                    ?: clip?.takeIf { it.isNotBlank() }
+                if (text == null) {
+                    toast(getString(R.string.ui_replay_json_none))
+                } else {
+                    input.setText(text)
+                    toast(getString(R.string.ui_replay_json_loaded))
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun startScript(script: Script) {

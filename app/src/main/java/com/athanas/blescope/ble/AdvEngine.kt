@@ -19,14 +19,29 @@ import kotlinx.coroutines.withTimeoutOrNull
 object AdvCoordinator {
     private var owner: Any? = null
     private var until: Long = 0L
+    private var preemptAction: (() -> Unit)? = null
 
     @Synchronized
-    fun claim(candidate: Any, timeoutMs: Int): Boolean {
+    fun claim(
+        candidate: Any,
+        timeoutMs: Int,
+        preempt: Boolean = false,
+        onPreempt: (() -> Unit)? = null
+    ): Boolean {
         val now = System.currentTimeMillis()
         val busy = owner != null && owner !== candidate && (until == 0L || now < until)
-        if (busy) return false
+        if (busy) {
+            if (!preempt) return false
+            val old = preemptAction
+            owner = candidate
+            until = if (timeoutMs > 0) now + timeoutMs + 1500L else 0L
+            preemptAction = onPreempt
+            runCatching { old?.invoke() }
+            return true
+        }
         owner = candidate
         until = if (timeoutMs > 0) now + timeoutMs + 1500L else 0L
+        preemptAction = onPreempt
         return true
     }
 
@@ -35,6 +50,7 @@ object AdvCoordinator {
         if (owner === candidate) {
             owner = null
             until = 0L
+            preemptAction = null
         }
     }
 
@@ -45,6 +61,7 @@ object AdvCoordinator {
         if (System.currentTimeMillis() < until) return true
         owner = null
         until = 0L
+        preemptAction = null
         return false
     }
 }
@@ -62,9 +79,14 @@ class AdvEngine(private val context: Context) {
     private val owner = Any()
 
     @SuppressLint("MissingPermission")
-    suspend fun start(profile: AdProfile, connectable: Boolean, timeoutMs: Int = 0): Result {
+    suspend fun start(
+        profile: AdProfile,
+        connectable: Boolean,
+        timeoutMs: Int = 0,
+        preempt: Boolean = false
+    ): Result {
         stopActive()
-        if (!AdvCoordinator.claim(owner, timeoutMs)) {
+        if (!AdvCoordinator.claim(owner, timeoutMs, preempt, onPreempt = { stopActive() })) {
             return Result(false, "уже идёт другое вещание (спам/клон/поворот/сервер) — остановите его")
         }
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager

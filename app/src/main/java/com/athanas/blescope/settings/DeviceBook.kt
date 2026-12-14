@@ -20,6 +20,7 @@ data class BookEntry(
 object DeviceBook {
 
     private const val FILE = "blescope_book"
+    private const val MAX_RECENTS = 8
     private lateinit var prefs: SharedPreferences
     private val entries = LinkedHashMap<String, BookEntry>()
 
@@ -27,6 +28,8 @@ object DeviceBook {
         if (::prefs.isInitialized) return
         prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         load()
+        prune()
+        persist()
     }
 
     fun list(): List<BookEntry> = entries.values.sortedWith(
@@ -44,24 +47,40 @@ object DeviceBook {
             updatedAt = System.currentTimeMillis(),
             rawHex = rawHex?.takeIf { it.isNotBlank() } ?: old?.rawHex
         )
+        prune()
         persist()
     }
 
-    fun toggleFavorite(address: String, name: String): Boolean {
+    fun toggleFavorite(address: String, name: String, rawHex: String? = null): Boolean {
         val old = entries[address]
         val favorite = !(old?.favorite ?: false)
-        entries[address] = BookEntry(
-            address = address,
-            name = name.ifBlank { old?.name ?: address },
-            favorite = favorite,
-            updatedAt = System.currentTimeMillis(),
-            rawHex = old?.rawHex
-        )
+        if (!favorite) {
+            // Снятие избранного убирает запись из быстрого доступа, а не оставляет
+            // её навсегда в «недавних».
+            entries.remove(address)
+        } else {
+            entries[address] = BookEntry(
+                address = address,
+                name = name.ifBlank { old?.name ?: address },
+                favorite = true,
+                updatedAt = System.currentTimeMillis(),
+                rawHex = rawHex?.takeIf { it.isNotBlank() } ?: old?.rawHex
+            )
+        }
+        prune()
         persist()
         return favorite
     }
 
     fun isFavorite(address: String): Boolean = entries[address]?.favorite == true
+
+    /** Держим все избранные и только последние MAX_RECENTS недавних. */
+    private fun prune() {
+        val recents = entries.values.filter { !it.favorite }.sortedByDescending { it.updatedAt }
+        if (recents.size <= MAX_RECENTS) return
+        val drop = recents.drop(MAX_RECENTS).map { it.address }.toSet()
+        entries.keys.removeAll(drop)
+    }
 
     private fun load() {
         val raw = prefs.getString("entries", null) ?: return

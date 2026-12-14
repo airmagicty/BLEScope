@@ -31,6 +31,8 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
 
     var onNotification: ((BluetoothGattCharacteristic, ByteArray) -> Unit)? = null
     var onDisconnected: (() -> Unit)? = null
+    /** Успешная запись (для replay-лаборатории и журнала). */
+    var onWrite: ((BluetoothGattCharacteristic, ByteArray, Boolean) -> Unit)? = null
 
     private var gatt: BluetoothGatt? = null
     private val opLock = Mutex()
@@ -163,10 +165,13 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
             return@withLock OpResult(BluetoothGatt.GATT_FAILURE, null)
         }
         // Для Write Without Response стек может не прислать callback — не ждём его.
-        if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
-            return@withLock OpResult(BluetoothGatt.GATT_SUCCESS, value)
+        val result = if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) {
+            OpResult(BluetoothGatt.GATT_SUCCESS, value)
+        } else {
+            withTimeoutOrNull(10_000) { waiter.await() } ?: OpResult(-1, null)
         }
-        withTimeoutOrNull(10_000) { waiter.await() } ?: OpResult(-1, null)
+        if (result.ok) onWrite?.invoke(ch, value.copyOf(), withResponse)
+        result
     }
 
     @SuppressLint("MissingPermission")

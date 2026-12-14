@@ -48,7 +48,7 @@ class NusServer(private val context: Context) : BluetoothGattServerCallback() {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter ?: return false
         if (!adapter.isEnabled) return false
-        if (!AdvCoordinator.claim(this, 0)) {
+        if (!AdvCoordinator.claim(this, 0, onPreempt = { stop() })) {
             onState?.invoke("Уже идёт другое вещание — остановите спам/клон/ротацию")
             return false
         }

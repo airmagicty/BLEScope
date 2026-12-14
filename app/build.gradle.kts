@@ -21,8 +21,8 @@ android {
         applicationId = "com.athanas.blescope"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.11"
+        versionCode = 24
+        versionName = "2.14"
     }
 
     signingConfigs {

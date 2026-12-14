@@ -101,7 +101,9 @@ class CloneServer(private val context: Context) : BluetoothGattServerCallback() 
         }
         server = gattServer
 
-        val advertised = engine.start(profile, connectable = true)
+        // Клон — foreground-действие: он может забрать рекламный слот у фонового
+        // спама/ротации/GATT-сервера, иначе кнопка «Клон» молча не работает.
+        val advertised = engine.start(profile, connectable = true, preempt = true)
         if (!advertised.ok) {
             stop()
             onState?.invoke(advertised.message)
