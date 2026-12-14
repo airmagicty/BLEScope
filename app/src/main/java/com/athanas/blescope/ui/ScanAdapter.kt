@@ -37,7 +37,7 @@ class ScanAdapter(
         b.deviceSeen.text = if (device.distance > 0.0) {
             Distance.label(device.distance)
         } else {
-            seenText(device.lastSeen)
+            seenText(b.root.context, device.lastSeen)
         }
         b.root.setOnClickListener { onClick(device) }
     }
@@ -70,12 +70,12 @@ class ScanAdapter(
         notifyDataSetChanged()
     }
 
-    private fun seenText(lastSeen: Long): String {
+    private fun seenText(context: Context, lastSeen: Long): String {
         val delta = (System.currentTimeMillis() - lastSeen) / 1000
         return when {
-            delta < 2 -> "сейчас"
-            delta < 60 -> "$delta с"
-            else -> "${delta / 60} мин"
+            delta < 2 -> context.getString(R.string.ui_now)
+            delta < 60 -> context.getString(R.string.ui_age_seconds, delta)
+            else -> context.getString(R.string.ui_age_minutes, delta / 60)
         }
     }
 

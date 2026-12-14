@@ -1,5 +1,6 @@
 package com.athanas.blescope.ui
 
+import com.athanas.blescope.R
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -32,12 +33,7 @@ class SettingsActivity : AppCompatActivity() {
                 binding.themeCyber.id -> 3
                 else -> 0
             }
-            AppCompatDelegate.setDefaultNightMode(
-                when (Prefs.theme) {
-                    3 -> AppCompatDelegate.MODE_NIGHT_YES
-                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                }
-            )
+            ThemeManager.apply()
             recreate()
         }
 
@@ -53,12 +49,19 @@ class SettingsActivity : AppCompatActivity() {
         binding.keepLogsSwitch.setOnCheckedChangeListener { _, checked ->
             Prefs.keepLogs = checked
             toast(
-                if (checked) "Журнал сохранится и подгрузится при следующем запуске"
-                else "При следующем запуске файл журнала будет очищен"
+                if (checked) getString(R.string.ui_retention_enabled)
+                else getString(R.string.ui_retention_disabled)
             )
         }
 
-        when (Prefs.language) {
+        val language = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            when (AppCompatDelegate.getApplicationLocales()[0]?.language) {
+                "ru" -> 2
+                "en" -> 1
+                else -> 0
+            }
+        } else Prefs.language
+        when (language) {
             2 -> binding.langRu.isChecked = true
             0 -> binding.langSystem.isChecked = true
             else -> binding.langEn.isChecked = true
@@ -70,7 +73,6 @@ class SettingsActivity : AppCompatActivity() {
                 else -> 1
             }
             AppLanguage.applyFromPrefs()
-            recreate()
         }
 
         binding.txPowerSeek.progress = Prefs.txPower + 100
@@ -93,19 +95,19 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.panicButton.setOnClickListener {
             AppControl.panic()
-            EventLog.warn("PANIC", "остановлены все операции приложения")
-            toast("Все атаки, реклама и соединения остановлены")
+            EventLog.warn("PANIC", getString(R.string.ui_stopped_all_app_operations))
+            toast(getString(R.string.ui_emergency_done))
         }
         binding.appInfo.text = buildString {
             appendLine("BLEScope ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("Разработчик: airmagicty")
+            appendLine(getString(R.string.ui_developer_airmagicty))
             appendLine("Kotlin · Android SDK 34 · minSdk 26")
-            append("Только учебные и ознакомительные цели.")
+            append(getString(R.string.ui_for_educational_purposes_only))
         }
     }
 
     private fun updateTxLabel() {
-        binding.txPowerValue.text = "Опорный уровень: ${Prefs.txPower} dBm на 1 м"
+        binding.txPowerValue.text = getString(R.string.ui_reference_level_dbm_at_1_metre, Prefs.txPower)
     }
 
     private fun toast(text: String) {

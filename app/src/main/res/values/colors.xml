@@ -3,7 +3,7 @@
     <color name="brand_primary">#00838F</color>
     <color name="brand_primary_dark">#006064</color>
     <color name="brand_secondary">#455A64</color>
-    <color name="ic_launcher_background">#053B42</color>
+    <color name="ic_launcher_background">#07111E</color>
     <color name="rssi_strong">#2E7D32</color>
     <color name="rssi_medium">#EF6C00</color>
     <color name="rssi_weak">#C62828</color>
@@ -13,9 +13,9 @@
     <color name="sev_medium">#EF6C00</color>
     <color name="sev_low">#1565C0</color>
     <color name="sev_info">#607D8B</color>
-    <color name="cyber_bg">#05080B</color>
-    <color name="cyber_surface">#0B1218</color>
-    <color name="cyber_primary">#00E5FF</color>
-    <color name="cyber_secondary">#FF2A6D</color>
-    <color name="cyber_on_surface">#C9F8FF</color>
+    <color name="cyber_bg">#060C17</color>
+    <color name="cyber_surface">#0C1B2B</color>
+    <color name="cyber_primary">#52E7FF</color>
+    <color name="cyber_secondary">#FFE348</color>
+    <color name="cyber_on_surface">#E2F6FF</color>
 </resources>

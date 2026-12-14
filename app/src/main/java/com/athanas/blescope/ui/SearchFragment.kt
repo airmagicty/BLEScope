@@ -75,7 +75,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        if (result.values.all { it }) startScan() else toast("Нужны разрешения Bluetooth")
+        if (result.values.all { it }) startScan() else toast(getString(R.string.ui_bluetooth_permissions_required))
     }
 
     private val classicReceiver = object : BroadcastReceiver() {
@@ -102,7 +102,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
                     classicActive = false
                     _binding?.let {
-                        it.searchStatus.text = "Поиск Classic завершён · устройств: ${known.size}"
+                        it.searchStatus.text = getString(R.string.ui_classic_discovery_finished_devices, known.size)
                     }
                 }
             }
@@ -121,7 +121,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.typeFilter.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
-            arrayOf("Все типы", "Наушники", "Часы/браслеты", "Трекеры")
+            arrayOf(getString(R.string.ui_all_types), getString(R.string.ui_headphones), getString(R.string.ui_watches_bands), getString(R.string.ui_trackers))
         )
         binding.typeFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -177,7 +177,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.viewToggle.check(if (mapMode) R.id.modeMap else R.id.modeList)
         showMap(mapMode)
         if (savedInstanceState == null && Prefs.autoScan) requestStart() else {
-            binding.searchStatus.text = "Готово к сканированию — нажмите «Старт»"
+            binding.searchStatus.text = getString(R.string.ui_ready_to_scan_tap_start)
         }
     }
 
@@ -197,11 +197,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun requestStart() {
         if (scanner.isSupported.not()) {
-            binding.searchStatus.text = "BLE не поддерживается"
+            binding.searchStatus.text = getString(R.string.ui_ble_unsupported)
             return
         }
         if (scanner.adapter?.isEnabled != true) {
-            binding.searchStatus.text = "Bluetooth выключен"
+            binding.searchStatus.text = getString(R.string.ui_bluetooth_is_off)
             return
         }
         val missing = requiredPermissions().filter {
@@ -219,24 +219,24 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         classifier.reset()
         adapter.clear()
         binding.radarView.submit(emptyList())
-        binding.searchStatus.text = "Сканирование…"
+        binding.searchStatus.text = getString(R.string.ui_scanning)
         binding.scanStart.isEnabled = false
         binding.scanStop.isEnabled = true
         binding.radarView.startSweep()
         scanStartedAt = System.currentTimeMillis()
         EventLog.info(
             "SCAN",
-            "старт поиска",
-            details = "RSSI ≥ ${minRssi()} dBm, «с именем»=${binding.namedOnly.isChecked}, " +
-                "тип=${binding.typeFilter.selectedItemPosition}, фильтр='${binding.filterName.text}'"
+            getString(R.string.ui_scan_started),
+            details = getString(R.string.ui_rssi_dbm_named_only, minRssi(), binding.namedOnly.isChecked) +
+                getString(R.string.ui_type_filter, binding.typeFilter.selectedItemPosition, binding.filterName.text)
         )
 
         scanJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 scanner.scan()
                     .catch { error ->
-                        binding.searchStatus.text = error.message ?: "Ошибка сканирования"
-                        EventLog.warn("SCAN", "ошибка: ${error.message}")
+                        binding.searchStatus.text = error.message ?: getString(R.string.ui_scan_failed)
+                        EventLog.warn("SCAN", getString(R.string.ui_scan_error, error.message))
                     }
                     .collect { result -> onResult(result) }
             } finally {
@@ -257,14 +257,14 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         val elapsed = if (scanStartedAt == 0L) 0 else System.currentTimeMillis() - scanStartedAt
         EventLog.info(
             "SCAN",
-            "поиск остановлен",
-            details = "устройств: ${known.size}, за ${elapsed} мс"
+            getString(R.string.ui_scan_stopped),
+            details = getString(R.string.ui_devices_in_ms, known.size, elapsed)
         )
         if (_binding != null) {
             binding.scanStart.isEnabled = true
             binding.scanStop.isEnabled = false
             binding.radarView.stopSweep()
-            binding.searchStatus.text = "Остановлено · устройств: ${known.size}"
+            binding.searchStatus.text = getString(R.string.ui_stopped_devices, known.size)
         }
     }
 
@@ -328,7 +328,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             visible.filterNot { it.classic }
                 .map { RadarView.Blip(it.address, it.label, it.distance, it.trend, it.kind) }
         )
-        binding.searchStatus.text = "Показано: ${visible.size} из ${known.size} · дальность по RSSI"
+        binding.searchStatus.text = getString(R.string.ui_showing_of_distance_based_on_rssi, visible.size, known.size)
         detectSpam()
     }
 
@@ -339,7 +339,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
         if (newArrivals.size >= 20) {
             binding.searchStatus.text =
-                "⚠ ${newArrivals.size} новых адресов за минуту — похоже на BLE-спам"
+                getString(R.string.ui_address_warning, newArrivals.size)
         }
     }
 
@@ -378,15 +378,15 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.radarView.submit(emptyList())
         val btAdapter = scanner.adapter
         if (btAdapter == null) {
-            toast("Bluetooth недоступен")
+            toast(getString(R.string.ui_bluetooth_unavailable))
             return
         }
         val started = runCatching { btAdapter.startDiscovery() }.getOrDefault(false)
         classicActive = started
         binding.searchStatus.text = if (started) {
-            "Поиск Classic (BR/EDR)… обычно 10–12 секунд"
+            getString(R.string.ui_classic_progress)
         } else {
-            "Не удалось запустить поиск Classic"
+            getString(R.string.ui_could_not_start_classic_discovery)
         }
         EventLog.info("SCAN", "classic discovery: $started")
     }
@@ -399,41 +399,41 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         AlertDialog.Builder(requireContext())
             .setTitle(device.label)
             .setMessage(
-                "Классическое устройство (BR/EDR): ${device.address}.\n" +
-                    "Это не BLE: GATT и характеристики к нему не применяются. " +
-                    "Можно отправить запрос сопряжения или открыть системные настройки Bluetooth."
+                getString(R.string.ui_classic_device_br_edr_n, device.address) +
+                    getString(R.string.ui_classic_gatt_hint) +
+                    getString(R.string.ui_classic_pairing_hint)
             )
-            .setPositiveButton("Сопряжение") { _, _ ->
+            .setPositiveButton(getString(R.string.ui_pair)) { _, _ ->
                 val ok = runCatching { remote?.createBond() }.getOrNull() == true
-                toast(if (ok) "Запрос сопряжения отправлен" else "Не удалось отправить запрос")
+                toast(if (ok) getString(R.string.ui_pairing_requested) else getString(R.string.ui_pairing_request_failed))
             }
-            .setNeutralButton("Настройки") { _, _ ->
+            .setNeutralButton(getString(R.string.ui_settings)) { _, _ ->
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
     }
 
     private fun startCalibration() {
         val list = known.values.sortedBy { it.distance }
         if (list.isEmpty()) {
-            toast("Сначала включите сканирование и дождитесь устройств")
+            toast(getString(R.string.ui_start_scanning_and_wait_for_devices))
             return
         }
         val names = list.map { "${it.label} · ${it.address}" }.toTypedArray()
         AlertDialog.Builder(requireContext())
-            .setTitle("Калибровка: телефон в 1 метре от устройства")
+            .setTitle(getString(R.string.ui_calibration_hold_the_phone_1_metre_away))
             .setItems(names) { _, which ->
                 calibratingAddress = list[which].address
                 calibrationSamples.clear()
                 calibrationEndsAt = System.currentTimeMillis() + 10_000
-                binding.searchStatus.text = "Калибровка: держите 1 м, 10 секунд…"
+                binding.searchStatus.text = getString(R.string.ui_hold_at_1_metre_for_10_seconds)
                 viewLifecycleOwner.lifecycleScope.launch {
                     delay(10_000)
                     if (calibratingAddress != null) finishCalibration()
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
     }
 
@@ -450,24 +450,24 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         val samples = calibrationSamples.sorted()
         calibratingAddress = null
         if (samples.isEmpty()) {
-            binding.searchStatus.text = "Калибровка не удалась: нет пакетов"
+            binding.searchStatus.text = getString(R.string.ui_calibration_failed_no_packets)
             return
         }
         val median = samples[samples.size / 2]
         Prefs.txPower = median
-        EventLog.info("SCAN", "калибровка txPower: $median dBm", details = "пакетов: ${samples.size}")
-        binding.searchStatus.text = "Калибровка: опорный уровень $median dBm"
-        toast("Сохранено: $median dBm на 1 м")
+        EventLog.info("SCAN", getString(R.string.ui_calibrated_txpower_dbm, median), details = getString(R.string.ui_packets, samples.size))
+        binding.searchStatus.text = getString(R.string.ui_reference_level_dbm, median)
+        toast(getString(R.string.ui_saved_dbm_at_1_metre, median))
     }
 
     private fun exportPng() {
         if (binding.radarView.visibility != View.VISIBLE) {
-            toast("Переключитесь на «Карта», чтобы сохранить картинку")
+            toast(getString(R.string.ui_switch_to_map_to_save_an_image))
             return
         }
         val view = binding.radarView
         if (view.width <= 0 || view.height <= 0) {
-            toast("Карта ещё не готова")
+            toast(getString(R.string.ui_map_is_not_ready_yet))
             return
         }
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -480,8 +480,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         try {
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (e: Exception) {
-            EventLog.error("SCAN", "не удалось сохранить PNG", throwable = e)
-            toast("Ошибка сохранения")
+            EventLog.error("SCAN", getString(R.string.ui_could_not_save_png), throwable = e)
+            toast(getString(R.string.ui_save_failed))
             return
         }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
@@ -490,8 +490,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(intent, "Экспорт карты"))
-        EventLog.info("SCAN", "карта сохранена: ${file.name}")
+        startActivity(Intent.createChooser(intent, getString(R.string.ui_export_map)))
+        EventLog.info("SCAN", getString(R.string.ui_map_saved, file.name))
     }
 
     private fun toast(text: String) {

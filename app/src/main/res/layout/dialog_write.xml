@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="?attr/scopePanel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -9,7 +10,7 @@
         android:id="@+id/writeValue"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Значение"
+        android:hint="@string/ui_value"
         android:importantForAutofill="no"
         android:inputType="textMultiLine"
         android:maxLines="4"
@@ -27,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Текст" />
+            android:text="@string/ui_text" />
 
         <RadioButton
             android:id="@+id/writeHex"
@@ -41,6 +42,6 @@
         android:id="@+id/writeNoResponse"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Без ответа (Write Without Response)" />
+        android:text="@string/ui_write_without_response" />
 
 </LinearLayout>

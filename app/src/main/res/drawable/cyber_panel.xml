@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/tex_bg_panel" />
+    <item>
+        <shape>
+            <solid android:color="#D0071525" />
+            <stroke android:width="1dp" android:color="#3752E7FF" />
+        </shape>
+    </item>
+</layer-list>

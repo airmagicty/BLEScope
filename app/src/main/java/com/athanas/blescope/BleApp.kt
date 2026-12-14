@@ -16,7 +16,7 @@ class BleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
-        AppLanguage.applyFromPrefs()
+        if (Build.VERSION.SDK_INT < 33) AppLanguage.applyFromPrefs()
         ThemeManager.apply()
         val sink = FileLogSink(this)
         EventLog.attachSink(sink)

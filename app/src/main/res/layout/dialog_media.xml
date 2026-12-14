@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="?attr/scopePanel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -13,14 +14,14 @@
             android:id="@+id/mediaStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Команды отправляются в активную медиа-сессию и в BLE-сервисы устройства."
+            android:text="@string/ui_media_hint"
             android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Системные медиа-клавиши (AVRCP / активный плеер)"
+            android:text="@string/ui_system_media_keys_avrcp_active_player"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -92,7 +93,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="BLE LE Audio: VCS (громкость) и MCS (плеер) — если устройство их отдаёт"
+            android:text="@string/ui_ble_audio_controls_if_supported"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -155,7 +156,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Текст в характеристику (если устройство принимает запись)"
+            android:text="@string/ui_text_for_a_writable_characteristic"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -163,7 +164,7 @@
             android:id="@+id/mediaText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Текст"
+            android:hint="@string/ui_text"
             android:importantForAutofill="no"
             android:inputType="text" />
 
@@ -171,7 +172,7 @@
             android:id="@+id/btnWriteText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Выбрать характеристику и записать"
+            android:text="@string/ui_select_characteristic_and_write"
             android:textSize="12sp" />
 
     </LinearLayout>

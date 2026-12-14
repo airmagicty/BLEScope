@@ -9,10 +9,10 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
+        android:background="?attr/scopeHeader"
         app:navigationIcon="@drawable/ic_back"
-        app:title="Настройки"
-        app:titleTextColor="?attr/colorOnPrimary" />
+        app:title="@string/ui_settings"
+        app:titleTextColor="?attr/scopeTitle" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -28,7 +28,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Оформление"
+                android:text="@string/ui_appearance"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -42,20 +42,20 @@
                     android:id="@+id/themeSystem"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="По умолчанию" />
+                    android:text="@string/ui_system_default" />
 
                 <RadioButton
                     android:id="@+id/themeCyber"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Киберпанк 2077" />
+                    android:text="@string/ui_cyberpunk" />
             </RadioGroup>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Язык / Language"
+                android:text="@string/ui_language"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -63,7 +63,7 @@
                 android:id="@+id/langGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <RadioButton
                     android:id="@+id/langEn"
@@ -75,15 +75,13 @@
                     android:id="@+id/langRu"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="Русский" />
+                    android:text="@string/ui_russian" />
 
                 <RadioButton
                     android:id="@+id/langSystem"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="System" />
+                    android:text="@string/ui_system" />
             </RadioGroup>
 
             <View
@@ -95,7 +93,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Сканер"
+                android:text="@string/ui_scanner"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -103,14 +101,14 @@
                 android:id="@+id/autoScanSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Автостарт сканирования при входе"
+                android:text="@string/ui_start_scanning_on_launch"
                 android:textSize="14sp" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/namedOnlySwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="По умолчанию — только устройства с именем"
+                android:text="@string/ui_show_only_named_devices_by_default"
                 android:textSize="14sp" />
 
             <View
@@ -122,7 +120,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Журнал"
+                android:text="@string/ui_journal"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -130,13 +128,13 @@
                 android:id="@+id/keepLogsSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Сохранять журнал между запусками"
+                android:text="@string/ui_keep_logs_between_sessions"
                 android:textSize="14sp" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="По умолчанию выключено: при старте файл журнала очищается. Если включить, прошлые записи подгружаются во вкладку «Журнал» (файл files/logs/blescope.log)."
+                android:text="@string/ui_retention_hint"
                 android:textSize="12sp" />
 
             <View
@@ -148,14 +146,14 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Калибровка дальности"
+                android:text="@string/ui_distance_calibration"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Опорный RSSI на 1 метре для вашего телефона. Точнее всего — кнопкой «Калибровка» на экране «Радар»."
+                android:text="@string/ui_calibration_hint"
                 android:textSize="12sp" />
 
             <TextView
@@ -176,7 +174,7 @@
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Сбросить к −59 dBm" />
+                android:text="@string/ui_reset_to_59_dbm" />
 
             <View
                 android:layout_width="match_parent"
@@ -187,7 +185,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Аварийная остановка"
+                android:text="@string/ui_emergency_stop"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -197,7 +195,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:backgroundTint="#C62828"
-                android:text="Остановить все атаки, рекламу и соединения"
+                android:text="@string/ui_emergency_action"
                 android:textColor="#FFFFFF" />
 
             <View
@@ -209,7 +207,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="О приложении"
+                android:text="@string/ui_about"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -223,14 +221,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Приложение создано исключительно в учебных и ознакомительных целях — для исследования безопасности Bluetooth на собственных устройствах и стендах. Автор не несёт ответственности за использование вне этих рамок."
+                android:text="@string/ui_about_notice"
                 android:textSize="12sp" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Разработчик: airmagicty"
+                android:text="@string/ui_developer_airmagicty"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 

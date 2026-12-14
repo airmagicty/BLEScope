@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <attr name="scopeHeader" format="reference|color" />
+    <attr name="scopeTitle" format="color" />
+    <attr name="scopePanel" format="reference|color" />
+
     <style name="Theme.BLEScope" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="scopeHeader">?attr/colorPrimary</item>
+        <item name="scopeTitle">?attr/colorOnPrimary</item>
+        <item name="scopePanel">@android:color/transparent</item>
         <item name="colorPrimary">@color/brand_primary</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#B2EBF2</item>
@@ -9,6 +16,18 @@
     </style>
 
     <style name="Theme.BLEScope.Cyber" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="materialButtonStyle">@style/ScopeCyberButton</item>
+        <item name="scopeHeader">@drawable/cyber_header</item>
+        <item name="scopeTitle">@color/cyber_secondary</item>
+        <item name="scopePanel">@drawable/cyber_panel</item>
+        <item name="colorOutline">#6098B1</item>
+        <item name="colorOutlineVariant">#284858</item>
+        <item name="colorSurfaceVariant">#142B3D</item>
+        <item name="colorOnSurfaceVariant">#B3D5E4</item>
+        <item name="colorSecondaryContainer">#16394B</item>
+        <item name="colorOnSecondaryContainer">@color/cyber_secondary</item>
+        <item name="colorControlNormal">@color/cyber_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="colorPrimary">@color/cyber_primary</item>
         <item name="colorOnPrimary">#001014</item>
         <item name="colorPrimaryContainer">#00363D</item>
@@ -21,5 +40,18 @@
         <item name="android:windowBackground">@drawable/cyber_bg</item>
         <item name="android:statusBarColor">@color/cyber_bg</item>
         <item name="android:navigationBarColor">@color/cyber_bg</item>
+    </style>
+
+    <style name="ScopeCyberButton" parent="Widget.Material3.Button">
+        <item name="shapeAppearanceOverlay">@style/ScopeCutCorners</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.025</item>
+    </style>
+
+    <style name="ScopeCutCorners" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">8dp</item>
+        <item name="cornerSizeTopLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
     </style>
 </resources>

@@ -57,6 +57,6 @@ object Prefs {
 
     /** 0 — системный, 1 — English, 2 — русский. */
     var language: Int
-        get() = prefs.getInt("language", 1)
+        get() = prefs.getInt("language", 0)
         set(value) = prefs.edit().putInt("language", value).apply()
 }

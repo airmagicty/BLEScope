@@ -89,13 +89,13 @@ class DeviceActivity : AppCompatActivity() {
     private val connectPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) toggleConnection() else toast("Нужно разрешение Bluetooth Connect")
+        if (granted) toggleConnection() else toast(getString(R.string.ui_bluetooth_connect_permission_required))
     }
 
     private val advertisePermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startCloneNow() else toast("Нужно разрешение Bluetooth Advertise")
+        if (granted) startCloneNow() else toast(getString(R.string.ui_bluetooth_advertise_permission_required))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -123,7 +123,7 @@ class DeviceActivity : AppCompatActivity() {
         raw = intent.getStringExtra(EXTRA_RAW)?.let { Hex.parse(it) }
         entries = AdParser.parse(raw)
 
-        binding.devName.text = deviceName?.takeIf { it.isNotBlank() } ?: "(без имени)"
+        binding.devName.text = deviceName?.takeIf { it.isNotBlank() } ?: getString(R.string.ui_unnamed)
         binding.devAddress.text = address
         binding.devKind.text = Knowledge.identify(
             deviceName,
@@ -131,7 +131,7 @@ class DeviceActivity : AppCompatActivity() {
             AdParser.serviceUuids(entries).mapNotNull { BleUuids.parse(it) },
             AdParser.fastPairModel(entries)
         )
-        binding.devStatus.text = "Не подключено"
+        binding.devStatus.text = getString(R.string.ui_disconnected)
 
         binding.contentList.layoutManager = LinearLayoutManager(this)
         binding.contentList.adapter = adapter
@@ -149,7 +149,7 @@ class DeviceActivity : AppCompatActivity() {
             disconnect()
         }
 
-        EventLog.info("DEVICE", "открыто $address ${deviceName.orEmpty()}")
+        EventLog.info("DEVICE", getString(R.string.ui_opened, address, deviceName.orEmpty()))
 
         if (intent.getBooleanExtra(EXTRA_AUTO_CONNECT, false)) {
             binding.connectButton.post { requestToggle() }
@@ -165,7 +165,7 @@ class DeviceActivity : AppCompatActivity() {
         val item = menu.findItem(R.id.action_favorite)
         val favorite = DeviceBook.isFavorite(device.address)
         item?.setIcon(if (favorite) R.drawable.ic_star else R.drawable.ic_star_border)
-        item?.title = if (favorite) "Убрать из избранного" else "В избранное"
+        item?.title = if (favorite) getString(R.string.ui_remove_from_favourites) else getString(R.string.ui_add_to_favourites)
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -180,8 +180,8 @@ class DeviceActivity : AppCompatActivity() {
         }
         if (item.itemId == R.id.action_favorite) {
             val favorite = DeviceBook.toggleFavorite(device.address, deviceName ?: device.address)
-            toast(if (favorite) "Добавлено в избранное" else "Удалено из избранного")
-            EventLog.info("BOOK", "избранное: ${device.address} -> $favorite")
+            toast(if (favorite) getString(R.string.ui_added_to_favourites) else getString(R.string.ui_removed_from_favourites))
+            EventLog.info("BOOK", getString(R.string.ui_favourite, device.address, favorite))
             invalidateOptionsMenu()
             return true
         }
@@ -190,7 +190,7 @@ class DeviceActivity : AppCompatActivity() {
 
     private fun readBattery() {
         if (!connected) {
-            toast("Сначала подключитесь")
+            toast(getString(R.string.ui_connect_first))
             return
         }
         val characteristic = services.flatMap { it.characteristics }
@@ -198,18 +198,18 @@ class DeviceActivity : AppCompatActivity() {
         if (characteristic == null) {
             EventLog.warn(
                 "BATTERY",
-                "Battery Level (2A19) не найден",
-                details = "сервисов: ${services.size}; устройство не публикует заряд по GATT"
+                getString(R.string.ui_battery_level_2a19_not_found),
+                details = getString(R.string.ui_battery_service_count, services.size)
             )
             showBatteryInfo(
-                "Заряд недоступен",
-                "Устройство не публикует Battery Level (2A19) и сервис Battery (180F). " +
-                    "Например, Sony показывает заряд только в фирменном приложении. Причина записана в журнал."
+                getString(R.string.ui_battery_unavailable),
+                getString(R.string.ui_battery_unavailable_hint) +
+                    getString(R.string.ui_battery_companion_hint)
             )
             return
         }
         val gatt = client ?: run {
-            toast("Нет соединения")
+            toast(getString(R.string.ui_no_connection))
             return
         }
         lifecycleScope.launch {
@@ -217,12 +217,12 @@ class DeviceActivity : AppCompatActivity() {
             val value = result.value
             if (result.ok && value != null && value.isNotEmpty()) {
                 val level = value[0].toInt() and 0xFF
-                EventLog.info("BATTERY", "заряд: $level%", details = "2A19, ${value.size} байт")
-                showBatteryInfo("Заряд: $level%", "Прочитано из Battery Level (2A19).")
+                EventLog.info("BATTERY", getString(R.string.ui_charge, level), details = getString(R.string.ui_2a19_bytes, value.size))
+                showBatteryInfo(getString(R.string.ui_battery_title, level), getString(R.string.ui_read_from_battery_level_2a19))
             } else {
-                val reason = if (result.ok) "пустой ответ" else GattStatus.describe(result.status)
-                EventLog.warn("BATTERY", "заряд не получен: $reason")
-                showBatteryInfo("Заряд не получен", reason)
+                val reason = if (result.ok) getString(R.string.ui_empty_response) else GattStatus.describe(result.status)
+                EventLog.warn("BATTERY", getString(R.string.ui_battery_read_failed, reason))
+                showBatteryInfo(getString(R.string.ui_battery_error_title), reason)
             }
         }
     }
@@ -231,7 +231,7 @@ class DeviceActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("ОК", null)
+            .setPositiveButton(getString(R.string.ui_ok), null)
             .show()
     }
 
@@ -239,9 +239,9 @@ class DeviceActivity : AppCompatActivity() {
         val ui = DialogMediaBinding.inflate(layoutInflater)
         mediaUi = ui
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Медиа и команды")
+            .setTitle(getString(R.string.ui_media_and_commands))
             .setView(ui.root)
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(getString(R.string.ui_close), null)
             .create()
         ui.btnPrev.setOnClickListener { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "prev") }
         ui.btnPlayPause.setOnClickListener {
@@ -265,24 +265,24 @@ class DeviceActivity : AppCompatActivity() {
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        mediaStatus("медиа-клавиша $label отправлена (AVRCP/активный плеер)")
+        mediaStatus(getString(R.string.ui_media_key_sent_avrcp_active_player, label))
     }
 
     private fun adjustVolume(direction: Int, label: String) {
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
-        mediaStatus("громкость: $label")
+        mediaStatus(getString(R.string.ui_volume, label))
     }
 
     private fun writeVcs(opcode: Int, label: String) {
         val characteristic = services.firstOrNull { it.uuid == VCS_SERVICE }
             ?.getCharacteristic(VCS_CONTROL_POINT)
         if (characteristic == null) {
-            mediaStatus("VCS не найден: устройство не отдаёт Volume Control Service")
+            mediaStatus(getString(R.string.ui_volume_control_service_unavailable))
             return
         }
         val gatt = client ?: run {
-            mediaStatus("нет соединения")
+            mediaStatus(getString(R.string.ui_disconnected_short))
             return
         }
         lifecycleScope.launch {
@@ -295,11 +295,11 @@ class DeviceActivity : AppCompatActivity() {
         val characteristic = services.firstOrNull { it.uuid == MCS_SERVICE }
             ?.getCharacteristic(MCS_CONTROL_POINT)
         if (characteristic == null) {
-            mediaStatus("MCS не найден: устройство не отдаёт Media Control Service")
+            mediaStatus(getString(R.string.ui_media_control_service_unavailable))
             return
         }
         val gatt = client ?: run {
-            mediaStatus("нет соединения")
+            mediaStatus(getString(R.string.ui_disconnected_short))
             return
         }
         lifecycleScope.launch {
@@ -311,7 +311,7 @@ class DeviceActivity : AppCompatActivity() {
     private fun writeTextToCharacteristic() {
         val text = mediaUi?.mediaText?.text?.toString().orEmpty()
         if (text.isEmpty()) {
-            toast("Введите текст")
+            toast(getString(R.string.ui_enter_text))
             return
         }
         val writable = services.flatMap { it.characteristics }.filter {
@@ -319,12 +319,12 @@ class DeviceActivity : AppCompatActivity() {
                 BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
         }
         if (writable.isEmpty()) {
-            mediaStatus("нет характеристик с записью — текст отправить некуда")
+            mediaStatus(getString(R.string.ui_no_writable_characteristics))
             return
         }
         val labels = writable.map { Knowledge.characteristicLabel(it.uuid) }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Куда записать текст")
+            .setTitle(getString(R.string.ui_select_a_characteristic))
             .setItems(labels) { _, which ->
                 val gatt = client ?: return@setItems
                 lifecycleScope.launch {
@@ -335,7 +335,7 @@ class DeviceActivity : AppCompatActivity() {
                     )
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
     }
 
@@ -370,42 +370,42 @@ class DeviceActivity : AppCompatActivity() {
         }
         client = gatt
         binding.connectButton.isEnabled = false
-        binding.devStatus.text = "Подключение…"
+        binding.devStatus.text = getString(R.string.ui_connecting)
 
         lifecycleScope.launch {
             val startedAt = System.currentTimeMillis()
             val ok = gatt.connect(device)
             if (!ok) {
-                binding.devStatus.text = "Не удалось подключиться"
+                binding.devStatus.text = getString(R.string.ui_connection_failed)
                 EventLog.error(
                     "GATT",
-                    "подключение к ${device.address} не удалось",
-                    details = "проверьте: устройство в зоне, не занято другим телефоном, выключено сопряжение; см. status выше"
+                    getString(R.string.ui_connection_to_failed, device.address),
+                    details = getString(R.string.ui_connection_hint)
                 )
                 binding.connectButton.isEnabled = true
                 client = null
                 gatt.close()
                 return@launch
             }
-            binding.devStatus.text = "Обнаружение сервисов…"
+            binding.devStatus.text = getString(R.string.ui_discovering_services)
             val found = gatt.discoverServices()
             binding.connectButton.isEnabled = true
             if (found == null) {
-                binding.devStatus.text = "Сервисы не обнаружены"
+                binding.devStatus.text = getString(R.string.ui_no_services_found)
                 return@launch
             }
             connected = true
             EventLog.info(
                 "GATT",
-                "подключено к ${device.address}",
-                details = "сервисов: ${found.size}, время: ${System.currentTimeMillis() - startedAt} мс"
+                getString(R.string.ui_connected_to, device.address),
+                details = getString(R.string.ui_services_in_ms, found.size, System.currentTimeMillis() - startedAt)
             )
             services = found
             DeviceBook.touch(device.address, deviceName ?: device.address)
-            binding.connectButton.text = "Отключиться"
+            binding.connectButton.text = getString(R.string.ui_disconnect)
             binding.autoScanButton.isEnabled = true
             binding.cloneButton.isEnabled = true
-            binding.devStatus.text = "Подключено · сервисов: ${found.size}"
+            binding.devStatus.text = getString(R.string.ui_connected_services, found.size)
             adapter.rows = buildRows()
         }
     }
@@ -425,10 +425,10 @@ class DeviceActivity : AppCompatActivity() {
         services = emptyList()
         stopClone()
         binding.connectButton.isEnabled = true
-        binding.connectButton.text = "Подключиться"
+        binding.connectButton.text = getString(R.string.ui_connect)
         binding.autoScanButton.isEnabled = false
         binding.cloneButton.isEnabled = false
-        binding.devStatus.text = "Не подключено"
+        binding.devStatus.text = getString(R.string.ui_disconnected)
         adapter.rows = buildRows()
     }
 
@@ -451,15 +451,15 @@ class DeviceActivity : AppCompatActivity() {
     private fun saveProfile() {
         val profile = buildProfile()
         if (profile == null) {
-            toast("Не удалось собрать профиль устройства")
+            toast(getString(R.string.ui_could_not_create_device_profile))
             return
         }
         val added = ProfileStore.add(profile)
         toast(
             when {
-                added && !profile.hasPayload() -> "Сохранено по адресу: у устройства нет рекламных данных"
-                added -> "Профиль сохранён: ${profile.name}"
-                else -> "Профиль уже сохранён"
+                added && !profile.hasPayload() -> getString(R.string.ui_saved_by_address_no_advertising_data)
+                added -> getString(R.string.ui_profile_saved, profile.name)
+                else -> getString(R.string.ui_profile_already_saved)
             }
         )
     }
@@ -470,7 +470,7 @@ class DeviceActivity : AppCompatActivity() {
             return
         }
         if (!connected) {
-            toast("Сначала подключитесь к устройству")
+            toast(getString(R.string.ui_connect_to_the_device_first))
             return
         }
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -486,11 +486,11 @@ class DeviceActivity : AppCompatActivity() {
     private fun startCloneNow() {
         val profile = buildProfile()
         if (profile == null) {
-            toast("Нет данных рекламы для клона")
+            toast(getString(R.string.ui_no_advertising_data))
             return
         }
         if (!profile.hasPayload()) {
-            toast("У устройства нет рекламных данных — клон невозможен")
+            toast(getString(R.string.ui_no_advertising_data_available))
             return
         }
         val specs = services.map { service ->
@@ -500,7 +500,7 @@ class DeviceActivity : AppCompatActivity() {
             )
         }
         if (specs.isEmpty()) {
-            toast("Нет сервисов для клона")
+            toast(getString(R.string.ui_no_services_available))
             return
         }
         val server = CloneServer(applicationContext)
@@ -515,11 +515,11 @@ class DeviceActivity : AppCompatActivity() {
             val ok = server.start(profile, specs)
             binding.cloneButton.isEnabled = true
             if (ok) {
-                binding.cloneButton.text = "Стоп клон"
-                EventLog.info("CLONE", "клон запущен из карточки устройства")
+                binding.cloneButton.text = getString(R.string.ui_stop_clone)
+                EventLog.info("CLONE", getString(R.string.ui_clone_started))
             } else {
                 cloneServer = null
-                toast("Клон не запустился")
+                toast(getString(R.string.ui_clone_failed))
             }
         }
     }
@@ -527,18 +527,18 @@ class DeviceActivity : AppCompatActivity() {
     private fun stopClone() {
         cloneServer?.stop()
         cloneServer = null
-        if (::binding.isInitialized) binding.cloneButton.text = "Клон"
+        if (::binding.isInitialized) binding.cloneButton.text = getString(R.string.ui_clone)
     }
 
     private fun startVulnScan() {
         if (!connected) {
-            toast("Сначала подключитесь")
+            toast(getString(R.string.ui_connect_first))
             return
         }
         val gatt = client ?: return
         if (vulnJob?.isActive == true) return
         binding.autoScanButton.isEnabled = false
-        EventLog.info("VULN", "старт автопроверки", details = device.address)
+        EventLog.info("VULN", getString(R.string.ui_check_started), details = device.address)
         vulnJob = lifecycleScope.launch {
             try {
                 val scanner = VulnScanner(gatt, device)
@@ -548,20 +548,20 @@ class DeviceActivity : AppCompatActivity() {
                 findings.clear()
                 findings.addAll(result)
                 adapter.rows = buildRows()
-                binding.devStatus.text = "Автопроверка: находок ${result.size}"
+                binding.devStatus.text = getString(R.string.ui_check_findings, result.size)
                 EventLog.info(
                     "VULN",
-                    "автопроверка завершена",
+                    getString(R.string.ui_check_complete),
                     details = result.joinToString("; ") { "${it.severity}/${it.title}" }
                 )
-                toast("Находок: ${result.size} — смотрите список и журнал")
+                toast(getString(R.string.ui_findings_see_list_and_journal, result.size))
             } catch (e: CancellationException) {
-                EventLog.info("VULN", "автопроверка прервана")
+                EventLog.info("VULN", getString(R.string.ui_check_interrupted))
                 throw e
             } catch (e: Exception) {
-                EventLog.error("VULN", "автопроверка упала", throwable = e)
-                binding.devStatus.text = "Ошибка автопроверки: ${e.message}"
-                toast("Ошибка: ${e.message}")
+                EventLog.error("VULN", getString(R.string.ui_check_failed), throwable = e)
+                binding.devStatus.text = getString(R.string.ui_check_error, e.message)
+                toast(getString(R.string.ui_error, e.message))
             } finally {
                 binding.autoScanButton.isEnabled = connected
             }
@@ -570,10 +570,10 @@ class DeviceActivity : AppCompatActivity() {
 
     private fun buildRows(): List<DeviceRow> {
         val rows = ArrayList<DeviceRow>()
-        val rawText = raw?.let { Hex.format(it) } ?: "нет данных"
-        rows += DeviceRow.Section("Рекламный пакет · $rawText")
+        val rawText = raw?.let { Hex.format(it) } ?: getString(R.string.ui_no_data)
+        rows += DeviceRow.Section(getString(R.string.ui_advertising_packet, rawText))
         entries.forEach { rows += DeviceRow.Adv(it) }
-        rows += DeviceRow.Section("GATT · сервисов: ${services.size}")
+        rows += DeviceRow.Section(getString(R.string.ui_gatt_services, services.size))
         services.forEach { service ->
             rows += DeviceRow.Service(service)
             service.characteristics.forEach { ch ->
@@ -581,7 +581,7 @@ class DeviceActivity : AppCompatActivity() {
             }
         }
         if (findings.isNotEmpty()) {
-            rows += DeviceRow.Section("Автопроверка уязвимостей · находок: ${findings.size}")
+            rows += DeviceRow.Section(getString(R.string.ui_findings_title, findings.size))
             findings.forEach { rows += DeviceRow.Finding(it.severity, it.title, it.detail) }
         }
         return rows
@@ -594,36 +594,36 @@ class DeviceActivity : AppCompatActivity() {
         val p = ch.properties
         val actions = ArrayList<Pair<String, () -> Unit>>()
         if (p and BluetoothGattCharacteristic.PROPERTY_READ != 0) {
-            actions += "Прочитать" to { readCharacteristic(ch) }
+            actions += getString(R.string.ui_read) to { readCharacteristic(ch) }
         }
         if (p and (BluetoothGattCharacteristic.PROPERTY_WRITE or
                 BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
-            actions += "Записать…" to { showWriteDialog(ch) }
+            actions += getString(R.string.ui_write) to { showWriteDialog(ch) }
         }
         if (p and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or
                 BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0) {
             val subscribedNow = key(ch) in subscribed
-            actions += (if (subscribedNow) "Отписаться от уведомлений" else "Подписаться на уведомления") to {
+            actions += (if (subscribedNow) getString(R.string.ui_unsubscribe) else getString(R.string.ui_subscribe)) to {
                 toggleNotifications(ch)
             }
         }
         if (ch.descriptors.isNotEmpty()) {
-            actions += "Дескрипторы (${ch.descriptors.size})" to { showDescriptors(ch) }
+            actions += getString(R.string.ui_descriptors, ch.descriptors.size) to { showDescriptors(ch) }
         }
-        if (actions.isEmpty()) actions += "Нет доступных операций" to {}
+        if (actions.isEmpty()) actions += getString(R.string.ui_no_actions_available) to {}
 
         val builder = AlertDialog.Builder(this)
             .setTitle(Knowledge.characteristicLabel(ch.uuid))
         builder.setMessage(
             Knowledge.effect(ch.uuid)
-                ?: "Свойства показывают, что разрешает устройство: READ/WRITE/NOTIFY. " +
-                    "Причина отказа при чтении или записи — в журнале."
+                ?: getString(R.string.ui_supported_properties_read_write_notify) +
+                    getString(R.string.ui_see_journal_for_read_or_write_errors)
         )
         builder
             .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
                 actions[which].second()
             }
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
     }
 
@@ -636,9 +636,9 @@ class DeviceActivity : AppCompatActivity() {
                 val text = Hex.format(value)
                 binding.devStatus.text = "READ: $text"
                 EventLog.info("READ", "${ch.uuid} → $text")
-                toast("Прочитано: $text")
+                toast(getString(R.string.ui_read_value, text))
             } else {
-                binding.devStatus.text = "Ошибка чтения, status ${result.status}"
+                binding.devStatus.text = getString(R.string.ui_read_failed_status, result.status)
                 EventLog.warn(
                     "READ",
                     "${ch.uuid}: ${GattStatus.describe(result.status)}"
@@ -650,18 +650,18 @@ class DeviceActivity : AppCompatActivity() {
     private fun showWriteDialog(ch: BluetoothGattCharacteristic) {
         val dialogBinding = DialogWriteBinding.inflate(layoutInflater)
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Запись в ${BleUuids.short(ch.uuid)}")
+            .setTitle(getString(R.string.ui_write_to, BleUuids.short(ch.uuid)))
             .setView(dialogBinding.root)
-            .setPositiveButton("Отправить", null)
-            .setNegativeButton("Отмена", null)
+            .setPositiveButton(getString(R.string.ui_send), null)
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val text = dialogBinding.writeValue.text.toString()
                 val bytes = if (dialogBinding.writeHex.isChecked) Hex.parse(text) else text.toByteArray()
                 when {
-                    bytes == null -> toast("HEX: нужно чётное число символов")
-                    bytes.isEmpty() -> toast("Пустое значение")
+                    bytes == null -> toast(getString(R.string.ui_hex_requires_an_even_number_of_digits))
+                    bytes.isEmpty() -> toast(getString(R.string.ui_empty_value))
                     else -> {
                         dialog.dismiss()
                         writeCharacteristic(ch, bytes, !dialogBinding.writeNoResponse.isChecked)
@@ -683,9 +683,9 @@ class DeviceActivity : AppCompatActivity() {
             if (result.ok) {
                 binding.devStatus.text = "WRITE: ${Hex.format(value)}"
                 EventLog.info("WRITE", "${ch.uuid} ← ${Hex.format(value)}")
-                toast("Записано")
+                toast(getString(R.string.ui_written))
             } else {
-                binding.devStatus.text = "Ошибка записи, status ${result.status}"
+                binding.devStatus.text = getString(R.string.ui_write_failed_status, result.status)
                 EventLog.warn(
                     "WRITE",
                     "${ch.uuid}: ${GattStatus.describe(result.status)}"
@@ -701,12 +701,12 @@ class DeviceActivity : AppCompatActivity() {
             val ok = gatt.setNotifications(ch, enable)
             if (ok) {
                 if (enable) subscribed += key(ch) else subscribed -= key(ch)
-                binding.devStatus.text = if (enable) "Подписка включена" else "Подписка выключена"
+                binding.devStatus.text = if (enable) getString(R.string.ui_subscribed) else getString(R.string.ui_unsubscribed)
                 EventLog.info("NOTIFY", "${ch.uuid} ${if (enable) "on" else "off"}")
                 adapter.rows = buildRows()
             } else {
-                binding.devStatus.text = "Не удалось изменить подписку"
-                EventLog.warn("NOTIFY", "${ch.uuid}: устройство отклонило подписку")
+                binding.devStatus.text = getString(R.string.ui_could_not_change_subscription)
+                EventLog.warn("NOTIFY", getString(R.string.ui_subscription_rejected, ch.uuid))
             }
         }
     }
@@ -715,9 +715,9 @@ class DeviceActivity : AppCompatActivity() {
         val descriptors = ch.descriptors
         val labels = descriptors.map { BleUuids.short(it.uuid) }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Дескрипторы ${BleUuids.short(ch.uuid)}")
+            .setTitle(getString(R.string.ui_descriptor_title, BleUuids.short(ch.uuid)))
             .setItems(labels) { _, which -> readDescriptor(descriptors[which]) }
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
     }
 
@@ -729,9 +729,9 @@ class DeviceActivity : AppCompatActivity() {
                 val text = Hex.format(result.value ?: ByteArray(0))
                 binding.devStatus.text = "DESC: $text"
                 EventLog.info("DESC", "${descriptor.uuid} → $text")
-                toast("Дескриптор: $text")
+                toast(getString(R.string.ui_descriptor, text))
             } else {
-                binding.devStatus.text = "Ошибка чтения дескриптора"
+                binding.devStatus.text = getString(R.string.ui_descriptor_read_failed)
                 EventLog.warn("DESC", "${descriptor.uuid}: ${GattStatus.describe(result.status)}")
             }
         }
@@ -744,28 +744,46 @@ class DeviceActivity : AppCompatActivity() {
         binding.devStatus.text = "NOTIFY: $text"
     }
 
+    private fun scriptHeader(title: String) = android.widget.TextView(this).apply {
+        val padding = (20 * resources.displayMetrics.density).toInt()
+        setPadding(padding, padding, padding, padding)
+        text = title
+        textSize = 19f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        if (com.athanas.blescope.settings.Prefs.theme == 3) {
+            setBackgroundResource(R.drawable.cyber_header)
+            setTextColor(context.getColor(R.color.cyber_secondary))
+        }
+    }
+
     private fun showScripts() {
         if (!connected) {
-            toast("Сначала подключитесь к устройству")
+            toast(getString(R.string.ui_connect_to_the_device_first))
             return
         }
         if (scriptJob?.isActive == true) {
             scriptJob?.cancel()
             scriptJob = null
-            binding.devStatus.text = "Сценарий остановлен"
+            binding.devStatus.text = getString(R.string.ui_script_stopped)
             return
         }
         val names = Scripts.builtIn.map { it.name }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Сценарии на устройстве")
+            .setCustomTitle(scriptHeader(getString(R.string.ui_device_scripts)))
             .setItems(names) { _, which -> startScript(Scripts.builtIn[which]) }
-            .setNeutralButton("Свой JSON…") { _, _ -> showCustomScript() }
-            .setNegativeButton("Закрыть", null)
+            .setNeutralButton(getString(R.string.ui_custom_json)) { _, _ -> showCustomScript() }
+            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
     }
 
     private fun showCustomScript() {
         val input = EditText(this).apply {
+            if (com.athanas.blescope.settings.Prefs.theme == 3) {
+                setBackgroundResource(R.drawable.cyber_panel)
+                val inset = (16 * resources.displayMetrics.density).toInt()
+                setPadding(inset, inset, inset, inset)
+                typeface = android.graphics.Typeface.MONOSPACE
+            }
             hint = DEFAULT_SCRIPT
             setText(prefs.getString("custom_script", DEFAULT_SCRIPT))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -775,46 +793,46 @@ class DeviceActivity : AppCompatActivity() {
             setPadding(24, 16, 24, 16)
         }
         AlertDialog.Builder(this)
-            .setTitle("Свой JSON-сценарий")
+            .setCustomTitle(scriptHeader(getString(R.string.ui_custom_json_script)))
             .setView(input)
-            .setPositiveButton("Запустить") { _, _ ->
+            .setPositiveButton(getString(R.string.ui_run)) { _, _ ->
                 val steps = Scripts.parse(input.text.toString())
                 if (steps == null) {
-                    toast("JSON не разобран: нужен массив шагов op/uuid/hex/ms")
+                    toast(getString(R.string.ui_invalid_json_step_array))
                 } else {
                     prefs.edit().putString("custom_script", input.text.toString()).apply()
-                    startScript(Script("custom", "Свой сценарий", "", steps))
+                    startScript(Script("custom", getString(R.string.ui_custom_script), "", steps))
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
     }
 
     private fun startScript(script: Script) {
         val gatt = client ?: return
         scriptJob?.cancel()
-        binding.devStatus.text = "Сценарий: ${script.name}"
-        binding.scriptsButton.text = "Остановить"
-        EventLog.info("SCRIPT", "старт: ${script.name}", details = "шагов: ${script.steps.size}")
+        binding.devStatus.text = getString(R.string.ui_script, script.name)
+        binding.scriptsButton.text = getString(R.string.ui_stop_script)
+        EventLog.info("SCRIPT", getString(R.string.ui_started, script.name), details = getString(R.string.ui_steps, script.steps.size))
         scriptJob = lifecycleScope.launch {
             try {
                 val result = ScriptRunner(gatt, services).run(script.steps) { line ->
                     binding.devStatus.text = line
                     EventLog.info("SCRIPT", line)
                 }
-                binding.devStatus.text = "Сценарий завершён: шагов ${result.executed}"
-                EventLog.info("SCRIPT", "завершён", details = "шагов: ${result.executed}")
-                toast("Сценарий завершён")
-                showScriptResult("Сценарий завершён", "Выполнено шагов: ${result.executed}\nПодробности — в журнале (SCRIPT).")
+                binding.devStatus.text = getString(R.string.ui_script_complete_steps, result.executed)
+                EventLog.info("SCRIPT", getString(R.string.ui_completed), details = getString(R.string.ui_steps, result.executed))
+                toast(getString(R.string.ui_script_complete))
+                showScriptResult(getString(R.string.ui_script_complete), getString(R.string.ui_script_result, result.executed))
             } catch (e: CancellationException) {
-                EventLog.info("SCRIPT", "сценарий остановлен")
+                EventLog.info("SCRIPT", getString(R.string.ui_script_cancel_log))
                 throw e
             } catch (e: Exception) {
-                EventLog.error("SCRIPT", "сбой сценария", throwable = e)
-                binding.devStatus.text = "Сбой сценария: ${e.message}"
-                showScriptResult("Сценарий прерван", e.message ?: "Неизвестная ошибка")
+                EventLog.error("SCRIPT", getString(R.string.ui_script_failed), throwable = e)
+                binding.devStatus.text = getString(R.string.ui_script_error, e.message)
+                showScriptResult(getString(R.string.ui_script_interrupted), e.message ?: getString(R.string.ui_unknown_error))
             } finally {
-                binding.scriptsButton.text = "Сценарии"
+                binding.scriptsButton.text = getString(R.string.ui_scripts)
             }
         }
     }
@@ -824,7 +842,7 @@ class DeviceActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(message)
-            .setPositiveButton("ОК", null)
+            .setPositiveButton(getString(R.string.ui_ok), null)
             .show()
     }
 

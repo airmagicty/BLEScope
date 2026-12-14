@@ -4,16 +4,16 @@
     <item
         android:id="@+id/action_favorites"
         android:icon="@drawable/ic_star"
-        android:title="Избранные"
+        android:title="@string/ui_favourites"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"
-        android:title="Настройки"
+        android:title="@string/ui_settings"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_help"
         android:icon="@drawable/ic_help"
-        android:title="Справка"
+        android:title="@string/ui_help"
         app:showAsAction="always" />
 </menu>

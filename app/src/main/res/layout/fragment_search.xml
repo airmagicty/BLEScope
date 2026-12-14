@@ -19,7 +19,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Список" />
+            android:text="@string/ui_list" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/modeMap"
@@ -27,7 +27,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Карта" />
+            android:text="@string/ui_map" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
     <LinearLayout
@@ -41,7 +41,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Фильтр по имени/адресу"
+            android:hint="@string/ui_filter_by_name_or_address"
             android:importantForAutofill="no"
             android:inputType="text"
             android:maxLines="1"
@@ -52,7 +52,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="С именем"
+            android:text="@string/ui_named_only"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -65,7 +65,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Тип:"
+            android:text="@string/ui_type"
             android:textSize="12sp" />
 
         <Spinner
@@ -113,7 +113,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Старт" />
+            android:text="@string/ui_start" />
 
         <Button
             android:id="@+id/scanStop"
@@ -122,7 +122,7 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:enabled="false"
-            android:text="Стоп" />
+            android:text="@string/ui_stop" />
     </LinearLayout>
 
     <LinearLayout
@@ -136,7 +136,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Калибровка"
+            android:text="@string/ui_calibrate"
             android:textSize="12sp" />
 
         <Button
@@ -146,7 +146,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="PNG карты"
+            android:text="@string/ui_map_png"
             android:textSize="12sp" />
 
         <Button
@@ -166,7 +166,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:maxLines="2"
-        android:text="Готово к сканированию"
+        android:text="@string/ui_ready_to_scan"
         android:textSize="11sp" />
 
     <FrameLayout
@@ -192,7 +192,7 @@
         android:id="@+id/hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Список и карта — одни и те же устройства. Нажмите на строку или метку: откроется управление (GATT). Щипок — масштаб карты, двойной тап — 30 м."
+        android:text="@string/ui_map_hint"
         android:textSize="11sp" />
 
 </LinearLayout>

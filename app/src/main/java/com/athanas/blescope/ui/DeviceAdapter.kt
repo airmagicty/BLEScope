@@ -82,7 +82,7 @@ class DeviceAdapter(
             }
             val type = if (service.type == android.bluetooth.BluetoothGattService.SERVICE_TYPE_PRIMARY)
                 "primary" else "secondary"
-            binding.serviceType.text = "$type · характеристик: ${service.characteristics.size}"
+            binding.serviceType.text = binding.root.context.getString(R.string.ui_characteristics, type, service.characteristics.size)
         }
     }
 
@@ -91,7 +91,7 @@ class DeviceAdapter(
             val ch = row.ch
             binding.charUuid.text = Knowledge.characteristicLabel(ch.uuid)
             val props = properties(ch)
-            binding.charProps.text = if (row.subscribed) "$props · подписка" else props
+            binding.charProps.text = if (row.subscribed) binding.root.context.getString(R.string.ui_subscription_label, props) else props
             binding.root.setOnClickListener { onCharacteristic(ch) }
         }
     }

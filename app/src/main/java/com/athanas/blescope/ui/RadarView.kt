@@ -1,5 +1,6 @@
 package com.athanas.blescope.ui
 
+import com.athanas.blescope.R
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -180,7 +181,7 @@ class RadarView @JvmOverloads constructor(
             val r = (ring / maxRangeMeters).toFloat() * radius
             canvas.drawCircle(cx, cy, r, ringPaint)
             canvas.drawText(
-                "${ring.toInt()} м",
+                context.getString(R.string.ui_ring_distance, ring.toInt()),
                 cx + r - 18f * density,
                 cy - 4f * density,
                 ringTextPaint
@@ -201,7 +202,7 @@ class RadarView @JvmOverloads constructor(
         }
 
         canvas.drawCircle(cx, cy, 5f * density, centerPaint)
-        canvas.drawText("вы", cx + 8f * density, cy + 4f * density, textPaint)
+        canvas.drawText(context.getString(R.string.ui_you), cx + 8f * density, cy + 4f * density, textPaint)
 
         blips.forEach { blip ->
             val distance = blip.distanceM.coerceIn(0.0, maxRangeMeters)
@@ -242,7 +243,7 @@ class RadarView @JvmOverloads constructor(
         }
 
         canvas.drawText(
-            "0–${maxRangeMeters.toInt()} м",
+            context.getString(R.string.ui_map_range, maxRangeMeters.toInt()),
             10f * density,
             height - 8f * density,
             ringTextPaint

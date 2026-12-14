@@ -9,10 +9,10 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
+        android:background="?attr/scopeHeader"
         app:navigationIcon="@drawable/ic_back"
-        app:title="Как это устроено"
-        app:titleTextColor="?attr/colorOnPrimary" />
+        app:title="@string/ui_how_it_works"
+        app:titleTextColor="?attr/scopeTitle" />
 
     <ScrollView
         android:layout_width="match_parent"

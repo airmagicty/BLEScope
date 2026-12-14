@@ -1,7 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@drawable/tex_bg_main" />
-    <item
-        android:drawable="@drawable/tex_scanlines"
-        android:alpha="0.08" />
+    <item>
+        <shape>
+            <solid android:color="#B3060C17" />
+        </shape>
+    </item>
 </layer-list>

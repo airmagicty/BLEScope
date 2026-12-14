@@ -4,16 +4,16 @@
     <item
         android:id="@+id/action_favorite"
         android:icon="@drawable/ic_star_border"
-        android:title="В избранное"
+        android:title="@string/ui_add_to_favourites"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_media"
         android:icon="@drawable/ic_media"
-        android:title="Медиа и команды"
+        android:title="@string/ui_media_and_commands"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_battery"
         android:icon="@drawable/ic_battery"
-        android:title="Заряд"
+        android:title="@string/ui_battery"
         app:showAsAction="ifRoom" />
 </menu>

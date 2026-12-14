@@ -41,7 +41,7 @@ class LogFragment : Fragment(R.layout.fragment_log) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 EventLog.entries.collect { entries ->
                     adapter.submit(entries)
-                    binding.logCount.text = "Строк: ${entries.size}"
+                    binding.logCount.text = getString(R.string.ui_entries, entries.size)
                     binding.logEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
                     if (entries.isNotEmpty()) binding.logList.scrollToPosition(entries.size - 1)
                 }
@@ -51,15 +51,15 @@ class LogFragment : Fragment(R.layout.fragment_log) {
 
     private fun chooseFormat() {
         if (EventLog.entries.value.isEmpty()) {
-            toast("Журнал пуст")
+            toast(getString(R.string.ui_journal_is_empty))
             return
         }
         AlertDialog.Builder(requireContext())
-            .setTitle("Формат экспорта")
-            .setItems(arrayOf("TXT — читать глазами", "JSONL — разбирать скриптами")) { _, which ->
+            .setTitle(getString(R.string.ui_export_format))
+            .setItems(arrayOf(getString(R.string.ui_txt_plain_text), getString(R.string.ui_jsonl_structured_data))) { _, which ->
                 export(if (which == 0) "txt" else "jsonl")
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.ui_cancel), null)
             .show()
     }
 
@@ -73,9 +73,9 @@ class LogFragment : Fragment(R.layout.fragment_log) {
         val file = File(dir, "blescope-log-$stamp.$format")
         val header = buildString {
             if (format == "txt") {
-                appendLine("# BLEScope журнал")
-                appendLine("# устройство: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-                appendLine("# экспорт: ${Date()}")
+                appendLine(getString(R.string.ui_blescope_journal))
+                appendLine(getString(R.string.ui_device_android_sdk, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+                appendLine(getString(R.string.ui_exported, Date()))
                 appendLine()
             }
         }
@@ -87,8 +87,8 @@ class LogFragment : Fragment(R.layout.fragment_log) {
             putExtra(Intent.EXTRA_SUBJECT, "BLEScope log $stamp")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(intent, "Экспорт журнала"))
-        EventLog.info("LOG", "экспорт журнала: ${file.name}", details = "${body.length} символов")
+        startActivity(Intent.createChooser(intent, getString(R.string.ui_export_journal)))
+        EventLog.info("LOG", getString(R.string.ui_exported_journal, file.name), details = getString(R.string.ui_characters, body.length))
     }
 
     private fun toast(text: String) {

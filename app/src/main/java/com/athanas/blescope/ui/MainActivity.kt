@@ -21,6 +21,13 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
 
+    private val initialTheme = Prefs.theme
+
+    override fun onResume() {
+        super.onResume()
+        if (initialTheme != Prefs.theme) recreate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
@@ -34,10 +41,13 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) {
             binding.bottomNav.selectedItemId = R.id.nav_scan
-        } else {
-            binding.toolbar.setTitle(titleFor(binding.bottomNav.selectedItemId))
         }
         maybeShowDisclaimer()
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        binding.toolbar.setTitle(titleFor(binding.bottomNav.selectedItemId))
     }
 
     private fun maybeShowDisclaimer() {
@@ -51,11 +61,11 @@ class MainActivity : AppCompatActivity() {
         }
         val scroll = ScrollView(this).apply { addView(text) }
         AlertDialog.Builder(this)
-            .setTitle("Перед началом")
+            .setTitle(getString(R.string.ui_before_you_start))
             .setView(scroll)
             .setCancelable(false)
-            .setPositiveButton("Принимаю") { _, _ -> Prefs.disclaimerAccepted = true }
-            .setNegativeButton("Выйти") { _, _ -> finish() }
+            .setPositiveButton(getString(R.string.ui_i_agree)) { _, _ -> Prefs.disclaimerAccepted = true }
+            .setNegativeButton(getString(R.string.ui_exit)) { _, _ -> finish() }
             .show()
     }
 
@@ -85,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         val popup = PopupMenu(this, anchor)
         val entries = DeviceBook.list()
         if (entries.isEmpty()) {
-            popup.menu.add("Пока пусто: откройте устройство и нажмите ☆").isEnabled = false
+            popup.menu.add(getString(R.string.ui_favourites_hint)).isEnabled = false
         } else {
             entries.take(12).forEach { entry ->
                 val title = (if (entry.favorite) "★ " else "• ") + entry.name
@@ -99,7 +109,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
-            popup.menu.add("Управление избранным…").setOnMenuItemClickListener {
+            popup.menu.add(getString(R.string.ui_manage_favourites)).setOnMenuItemClickListener {
                 manageFavorites()
                 true
             }
@@ -110,21 +120,21 @@ class MainActivity : AppCompatActivity() {
     private fun manageFavorites() {
         val favorites = DeviceBook.list().filter { it.favorite }
         if (favorites.isEmpty()) {
-            android.widget.Toast.makeText(this, "В избранном пусто", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, getString(R.string.ui_no_favourites), android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("Убрать из избранного")
+            .setTitle(getString(R.string.ui_remove_from_favourites))
             .setItems(favorites.map { it.name }.toTypedArray()) { _, which ->
                 val entry = favorites[which]
                 DeviceBook.toggleFavorite(entry.address, entry.name)
                 android.widget.Toast.makeText(
                     this,
-                    "«${entry.name}» убрано из избранного",
+                    getString(R.string.ui_favourite_removed, entry.name),
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
             }
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(getString(R.string.ui_close), null)
             .show()
     }
 
@@ -138,12 +148,12 @@ class MainActivity : AppCompatActivity() {
         }
         val scroll = ScrollView(this).apply { addView(text) }
         AlertDialog.Builder(this)
-            .setTitle("Как пользоваться")
+            .setTitle(getString(R.string.ui_help_title))
             .setView(scroll)
-            .setNeutralButton("Как это устроено") { _, _ ->
+            .setNeutralButton(getString(R.string.ui_how_it_works)) { _, _ ->
                 startActivity(android.content.Intent(this, InfoActivity::class.java))
             }
-            .setPositiveButton("Понятно", null)
+            .setPositiveButton(getString(R.string.ui_got_it), null)
             .show()
     }
 

@@ -52,7 +52,7 @@
             android:layout_gravity="center"
             android:gravity="center"
             android:padding="24dp"
-            android:text="Журнал пуст. Здесь будут операции, ошибки и стектрейсы; экспорт — TXT или JSONL."
+            android:text="@string/ui_journal_empty_hint"
             android:textSize="13sp" />
     </FrameLayout>
 
