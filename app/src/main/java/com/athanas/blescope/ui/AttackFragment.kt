@@ -165,9 +165,9 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
 
     private fun startSpam() {
         if (spamJob?.isActive == true) return
-        val list = ProfileStore.profiles.value.filter { it.id in selectedIds }
+        val list = ProfileStore.profiles.value.filter { it.id in selectedIds && it.hasPayload() }
         if (list.isEmpty()) {
-            toast("Выберите хотя бы один профиль")
+            toast("Нет профилей с рекламными данными")
             return
         }
         val dwell = binding.spamDwell.text.toString().toIntOrNull()?.coerceIn(120, 2000) ?: 250
@@ -183,7 +183,9 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
 
         spamJob = viewLifecycleOwner.lifecycleScope.launch {
             var iterations = 0
+            var failed = 0
             val endAt = System.currentTimeMillis() + seconds * 1000L
+            val startedAt = System.currentTimeMillis()
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
                     val profile = list[iterations % list.size]
@@ -196,6 +198,7 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
                     if (result.ok) {
                         binding.spamStatus.text = "итерация ${iterations + 1}: ${profile.name}"
                     } else {
+                        failed++
                         binding.spamStatus.text = "ошибка: ${result.message}"
                         EventLog.warn("SPAM", "профиль ${profile.name}: ${result.message}")
                         delay(250)
@@ -208,7 +211,12 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
             } finally {
                 spamEngine.stopAll()
                 finishSpamUi(iterations)
-                EventLog.info("SPAM", "ротация остановлена", details = "итераций: $iterations")
+                EventLog.info(
+                    "SPAM",
+                    "ротация остановлена",
+                    details = "итераций: $iterations, ошибок: $failed, " +
+                        "длительность: ${System.currentTimeMillis() - startedAt} мс"
+                )
             }
         }
     }
@@ -234,6 +242,11 @@ class AttackFragment : Fragment(R.layout.fragment_attack) {
         val profile = cloneId?.let { ProfileStore.byId(it) }
         if (profile == null) {
             toast("Выберите профиль для клона")
+            return
+        }
+        if (!profile.hasPayload()) {
+            binding.cloneStatus.text = "У профиля нет рекламных данных"
+            toast("У профиля нет рекламных данных")
             return
         }
         binding.cloneStart.isEnabled = false

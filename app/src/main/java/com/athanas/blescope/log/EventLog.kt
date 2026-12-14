@@ -110,6 +110,12 @@ object EventLog {
         sink?.clearFile()
     }
 
+    fun restore(previous: List<LogEntry>) {
+        if (previous.isEmpty()) return
+        _entries.update { current -> (previous + current).takeLast(MAX_ENTRIES) }
+        info("LOG", "подгружены записи прошлого запуска: ${previous.size}")
+    }
+
     fun flush() {
         sink?.flush()
     }

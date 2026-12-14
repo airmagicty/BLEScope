@@ -18,6 +18,9 @@ class BleApp : Application() {
         ThemeManager.apply()
         val sink = FileLogSink(this)
         EventLog.attachSink(sink)
+        if (Prefs.keepLogs) {
+            EventLog.restore(sink.loadPrevious())
+        }
         Knowledge.init(this)
         ProfileStore.init(this)
         DeviceBook.init(this)

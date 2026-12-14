@@ -27,6 +27,7 @@ import com.athanas.blescope.ble.AdProfile
 import com.athanas.blescope.ble.BleUuids
 import com.athanas.blescope.ble.CloneServer
 import com.athanas.blescope.ble.GattClient
+import com.athanas.blescope.ble.GattStatus
 import com.athanas.blescope.ble.Hex
 import com.athanas.blescope.ble.Knowledge
 import com.athanas.blescope.ble.ProfileStore
@@ -192,9 +193,15 @@ class DeviceActivity : AppCompatActivity() {
         binding.devStatus.text = "Подключение…"
 
         lifecycleScope.launch {
+            val startedAt = System.currentTimeMillis()
             val ok = gatt.connect(device)
             if (!ok) {
                 binding.devStatus.text = "Не удалось подключиться"
+                EventLog.error(
+                    "GATT",
+                    "подключение к ${device.address} не удалось",
+                    details = "проверьте: устройство в зоне, не занято другим телефоном, выключено сопряжение; см. status выше"
+                )
                 binding.connectButton.isEnabled = true
                 client = null
                 gatt.close()
@@ -208,6 +215,11 @@ class DeviceActivity : AppCompatActivity() {
                 return@launch
             }
             connected = true
+            EventLog.info(
+                "GATT",
+                "подключено к ${device.address}",
+                details = "сервисов: ${found.size}, время: ${System.currentTimeMillis() - startedAt} мс"
+            )
             services = found
             DeviceBook.touch(device.address, deviceName ?: device.address)
             binding.connectButton.text = "Отключиться"
@@ -243,7 +255,6 @@ class DeviceActivity : AppCompatActivity() {
     private fun buildProfile(): AdProfile? {
         val manufacturer = entries.firstOrNull { it.type == 0xFF }?.let { Hex.format(it.value) }
         val uuids = AdParser.serviceUuids(entries)
-        if (manufacturer == null && uuids.isEmpty()) return null
         val address = device.address
         val name = deviceName ?: address
         return AdProfile(
@@ -260,11 +271,17 @@ class DeviceActivity : AppCompatActivity() {
     private fun saveProfile() {
         val profile = buildProfile()
         if (profile == null) {
-            toast("В пакете нет Manufacturer Data или Service UUID")
+            toast("Не удалось собрать профиль устройства")
             return
         }
         val added = ProfileStore.add(profile)
-        toast(if (added) "Профиль сохранён: ${profile.name}" else "Профиль уже сохранён")
+        toast(
+            when {
+                added && !profile.hasPayload() -> "Сохранено по адресу: у устройства нет рекламных данных"
+                added -> "Профиль сохранён: ${profile.name}"
+                else -> "Профиль уже сохранён"
+            }
+        )
     }
 
     private fun toggleClone() {
@@ -290,6 +307,10 @@ class DeviceActivity : AppCompatActivity() {
         val profile = buildProfile()
         if (profile == null) {
             toast("Нет данных рекламы для клона")
+            return
+        }
+        if (!profile.hasPayload()) {
+            toast("У устройства нет рекламных данных — клон невозможен")
             return
         }
         val specs = services.map { service ->
@@ -434,7 +455,10 @@ class DeviceActivity : AppCompatActivity() {
                 toast("Прочитано: $text")
             } else {
                 binding.devStatus.text = "Ошибка чтения, status ${result.status}"
-                EventLog.warn("READ", "${ch.uuid} ошибка status=${result.status}")
+                EventLog.warn(
+                    "READ",
+                    "${ch.uuid}: ${GattStatus.describe(result.status)}"
+                )
             }
         }
     }
@@ -478,7 +502,10 @@ class DeviceActivity : AppCompatActivity() {
                 toast("Записано")
             } else {
                 binding.devStatus.text = "Ошибка записи, status ${result.status}"
-                EventLog.warn("WRITE", "${ch.uuid} ошибка status=${result.status}")
+                EventLog.warn(
+                    "WRITE",
+                    "${ch.uuid}: ${GattStatus.describe(result.status)}"
+                )
             }
         }
     }
@@ -495,6 +522,7 @@ class DeviceActivity : AppCompatActivity() {
                 adapter.rows = buildRows()
             } else {
                 binding.devStatus.text = "Не удалось изменить подписку"
+                EventLog.warn("NOTIFY", "${ch.uuid}: устройство отклонило подписку")
             }
         }
     }
@@ -520,7 +548,7 @@ class DeviceActivity : AppCompatActivity() {
                 toast("Дескриптор: $text")
             } else {
                 binding.devStatus.text = "Ошибка чтения дескриптора"
-                EventLog.warn("DESC", "${descriptor.uuid} ошибка status=${result.status}")
+                EventLog.warn("DESC", "${descriptor.uuid}: ${GattStatus.describe(result.status)}")
             }
         }
     }

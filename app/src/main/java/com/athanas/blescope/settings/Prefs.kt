@@ -37,17 +37,13 @@ object Prefs {
         get() = prefs.getBoolean("disclaimer_accepted", false)
         set(value) = prefs.edit().putBoolean("disclaimer_accepted", value).apply()
 
-    /** Разрешён ли экспериментальный экран демонстрации атаки. */
-    var aggressionUnlocked: Boolean
-        get() = prefs.getBoolean("aggression_unlocked", false)
-        set(value) = prefs.edit().putBoolean("aggression_unlocked", value).apply()
-
-    var demoSeconds: Int
-        get() = prefs.getInt("demo_seconds", 30)
-        set(value) = prefs.edit().putInt("demo_seconds", value.coerceIn(1, 60)).apply()
-
     /** Последний выбранный вид экрана «Поиск»: false — список, true — карта. */
     var searchMapMode: Boolean
         get() = prefs.getBoolean("search_map_mode", false)
         set(value) = prefs.edit().putBoolean("search_map_mode", value).apply()
+
+    /** Сохранять журнал между запусками и подгружать его при старте. */
+    var keepLogs: Boolean
+        get() = prefs.getBoolean("keep_logs", false)
+        set(value) = prefs.edit().putBoolean("keep_logs", value).apply()
 }

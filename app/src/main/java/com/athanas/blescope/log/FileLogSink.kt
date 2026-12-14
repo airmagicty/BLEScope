@@ -1,6 +1,8 @@
 package com.athanas.blescope.log
 
 import android.content.Context
+import com.athanas.blescope.settings.Prefs
+import org.json.JSONObject
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
@@ -8,10 +10,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Дописывающее хранилище журнала: одна строка — одна запись.
- * Запись идёт в отдельном потоке, чтобы не тормозить UI на потоке
- * уведомлений; flush() дожидается очереди (важно при падении процесса).
- * Файл ротируется по достижении 2 МБ.
+ * Журнал на диске в формате JSONL (одна запись — одна строка).
+ * Если «Сохранять журнал» выключено, файл очищается при старте;
+ * если включено — прошлые записи подгружаются в общий журнал.
  */
 class FileLogSink(context: Context) {
 
@@ -26,14 +27,18 @@ class FileLogSink(context: Context) {
 
     init {
         dir.mkdirs()
+        if (!Prefs.keepLogs) {
+            runCatching { FileWriter(file, false).use { } }
+        }
         synchronized(lock) { openLocked() }
     }
 
     fun write(entry: LogEntry) {
+        val line = entry.toJson()
         try {
-            executor.execute { writeNow(entry) }
+            executor.execute { writeNow(line) }
         } catch (_: Exception) {
-            writeNow(entry)
+            writeNow(line)
         }
     }
 
@@ -41,7 +46,7 @@ class FileLogSink(context: Context) {
         try {
             executor.submit { }.get(1, TimeUnit.SECONDS)
         } catch (_: Exception) {
-            // ignore: журнал не должен мешать падению и завершению процесса
+            // ignore
         }
     }
 
@@ -59,9 +64,37 @@ class FileLogSink(context: Context) {
         }
     }
 
+    /** Записи прошлого запуска (если включено сохранение). */
+    fun loadPrevious(limit: Int = 800): List<LogEntry> {
+        flush()
+        val result = ArrayList<LogEntry>()
+        runCatching {
+            if (file.exists()) {
+                file.forEachLine { line ->
+                    val entry = parse(line)
+                    if (entry != null) result += entry
+                }
+            }
+        }
+        return result.takeLast(limit)
+    }
+
+    private fun parse(line: String): LogEntry? = runCatching {
+        val json = JSONObject(line)
+        LogEntry(
+            timeMs = json.optLong("ts"),
+            level = runCatching { Level.valueOf(json.optString("level", "INFO")) }
+                .getOrDefault(Level.INFO),
+            tag = json.optString("tag", "LOG"),
+            message = json.optString("msg", ""),
+            details = json.optString("details").takeIf { it.isNotBlank() },
+            stack = json.optString("stack").takeIf { it.isNotBlank() }
+        )
+    }.getOrNull()
+
     fun logFile(): File = file
 
-    private fun writeNow(entry: LogEntry) {
+    private fun writeNow(line: String) {
         synchronized(lock) {
             try {
                 if (file.length() > 2_000_000) {
@@ -70,7 +103,7 @@ class FileLogSink(context: Context) {
                     openLocked()
                 }
                 val out = writer ?: return
-                out.write(entry.render())
+                out.write(line)
                 out.newLine()
                 out.flush()
             } catch (_: Exception) {

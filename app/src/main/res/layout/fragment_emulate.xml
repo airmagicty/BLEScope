@@ -11,15 +11,6 @@
         android:padding="12dp">
 
         <TextView
-            android:id="@+id/emulateWarning"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#22C62828"
-            android:padding="8dp"
-            android:text="@string/emulate_warning"
-            android:textSize="12sp" />
-
-        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -37,6 +28,25 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="11sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Темп ротации:"
+                android:textSize="11sp" />
+
+            <Spinner
+                android:id="@+id/rotationSpeed"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

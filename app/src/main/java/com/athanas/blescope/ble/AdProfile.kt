@@ -21,10 +21,13 @@ data class AdProfile(
 
     fun uuids(): List<UUID> = serviceUuids.mapNotNull { BleUuids.parse(it) }
 
-    fun isValid(): Boolean {
+    fun hasPayload(): Boolean {
         val mfgOk = manufacturer?.let { it.size >= 3 } == true
         return mfgOk || serviceUuids.isNotEmpty() || serviceData.isNotEmpty()
     }
+
+    /** Профиль можно сохранить и без рекламных данных — тогда он живёт по адресу (MAC). */
+    fun isValid(): Boolean = hasPayload() || !source.isNullOrBlank()
 
     fun summary(): String {
         val parts = ArrayList<String>(3)

@@ -85,6 +85,13 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
+
+        binding.rotationSpeed.adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            arrayOf("Быстро (150 мс)", "Средне (300 мс)", "Плавно (600 мс)")
+        )
+        binding.rotationSpeed.setSelection(0)
     }
 
     private fun applyPreset(position: Int) {
@@ -138,6 +145,11 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
         EventLog.info("ADV", "отправка пакета: ${profile.name}", details = profile.summary())
         advJob = viewLifecycleOwner.lifecycleScope.launch {
             val result = engine.start(profile, connectable = false, timeoutMs = 30_000)
+            if (result.ok) {
+                EventLog.info("ADV", "пакет «${profile.name}» запущен на 30 с")
+            } else {
+                EventLog.warn("ADV", "пакет «${profile.name}» не запущен: ${result.message}")
+            }
             _binding?.let {
                 it.emulateStatus.text = if (result.ok) {
                     "Пакет «${profile.name}» передаётся 30 секунд"
@@ -154,21 +166,26 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
 
     private fun rotateAllPresets() {
         advJob?.cancel()
+        val dwell = when (binding.rotationSpeed.selectedItemPosition) {
+            1 -> 300L
+            2 -> 600L
+            else -> 150L
+        }
         binding.emulateStart.isEnabled = false
         binding.emulateStop.isEnabled = true
-        EventLog.info("ADV", "ротация всех шаблонов на 30 секунд")
+        EventLog.info("ADV", "ротация всех шаблонов на 30 секунд, темп ${dwell} мс")
         advJob = viewLifecycleOwner.lifecycleScope.launch {
             val endAt = System.currentTimeMillis() + 30_000
             var count = 0
             try {
                 while (isActive && System.currentTimeMillis() < endAt) {
                     val preset = PacketPresets.all[count % PacketPresets.all.size]
-                    engine.start(preset.toProfile(), connectable = false, timeoutMs = 650)
+                    engine.start(preset.toProfile(), connectable = false, timeoutMs = dwell.toInt())
                     binding.emulateStatus.text = String.format(
-                        Locale.US, "%d: %s", count + 1, preset.name
+                        Locale.US, "%d: %s (%d мс)", count + 1, preset.name, dwell
                     )
                     count++
-                    delay(800)
+                    delay(dwell + 40)
                     engine.stopAll()
                 }
             } finally {
@@ -178,6 +195,7 @@ class EmulateFragment : Fragment(R.layout.fragment_emulate) {
                     it.emulateStop.isEnabled = false
                     it.emulateStatus.text = "Ротация завершена: пакетов $count"
                 }
+                EventLog.info("ADV", "ротация завершена", details = "пакетов: $count")
             }
         }
     }

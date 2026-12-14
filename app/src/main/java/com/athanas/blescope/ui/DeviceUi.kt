@@ -15,7 +15,8 @@ class DeviceUi(
     var raw: ByteArray?,
     var entries: List<AdParser.Entry>,
     var distance: Double = 0.0,
-    var trend: Double = 0.0
+    var trend: Double = 0.0,
+    val classic: Boolean = false
 ) {
     val displayName: String
         get() = name?.takeIf { it.isNotBlank() } ?: "(без имени)"

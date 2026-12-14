@@ -1,13 +1,21 @@
 package com.athanas.blescope.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanResult
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.Toast
 import android.widget.AdapterView
@@ -41,6 +49,7 @@ import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 
+@SuppressLint("MissingPermission")
 class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private var _binding: FragmentSearchBinding? = null
@@ -53,7 +62,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private val classifier = AttackClassifier()
 
     private var scanJob: Job? = null
+    private var classicActive = false
     private var calibratingAddress: String? = null
+    private var scanStartedAt = 0L
     private var calibrationEndsAt = 0L
     private val calibrationSamples = ArrayList<Int>()
 
@@ -61,6 +72,37 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         if (result.values.all { it }) startScan() else toast("Нужны разрешения Bluetooth")
+    }
+
+    private val classicReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                BluetoothDevice.ACTION_FOUND -> {
+                    val device = intent.getParcelableExtra<BluetoothDevice>(
+                        BluetoothDevice.EXTRA_DEVICE
+                    ) ?: return
+                    val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt()
+                    val name = runCatching { device.name }.getOrNull()
+                    known[device.address] = DeviceUi(
+                        address = device.address,
+                        name = name,
+                        rssi = rssi,
+                        lastSeen = System.currentTimeMillis(),
+                        count = 1,
+                        raw = null,
+                        entries = emptyList(),
+                        classic = true
+                    )
+                    rebuild()
+                }
+                BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                    classicActive = false
+                    _binding?.let {
+                        it.searchStatus.text = "Поиск Classic завершён · устройств: ${known.size}"
+                    }
+                }
+            }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -112,11 +154,21 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.scanStop.setOnClickListener { stopScan() }
         binding.calibrateButton.setOnClickListener { startCalibration() }
         binding.exportButton.setOnClickListener { exportPng() }
+        binding.classicButton.setOnClickListener { startClassicDiscovery() }
         binding.radarView.onBlipTap = { address ->
             known[address]?.let { openDevice(it) }
         }
 
         AppControl.register("search") { stopScan() }
+        ContextCompat.registerReceiver(
+            requireContext(),
+            classicReceiver,
+            IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         val mapMode = Prefs.searchMapMode
         binding.viewToggle.check(if (mapMode) R.id.modeMap else R.id.modeList)
         showMap(mapMode)
@@ -156,6 +208,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun startScan() {
         if (scanJob?.isActive == true) return
+        runCatching { scanner.adapter?.cancelDiscovery() }
+        classicActive = false
         known.clear()
         newArrivals.clear()
         classifier.reset()
@@ -165,7 +219,13 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         binding.scanStart.isEnabled = false
         binding.scanStop.isEnabled = true
         binding.radarView.startSweep()
-        EventLog.info("SCAN", "старт поиска, RSSI ≥ ${minRssi()} dBm")
+        scanStartedAt = System.currentTimeMillis()
+        EventLog.info(
+            "SCAN",
+            "старт поиска",
+            details = "RSSI ≥ ${minRssi()} dBm, «с именем»=${binding.namedOnly.isChecked}, " +
+                "тип=${binding.typeFilter.selectedItemPosition}, фильтр='${binding.filterName.text}'"
+        )
 
         scanJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -186,9 +246,16 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun stopScan() {
+        runCatching { scanner.adapter?.cancelDiscovery() }
+        classicActive = false
         scanJob?.cancel()
         scanJob = null
-        EventLog.info("SCAN", "поиск остановлен, устройств: ${known.size}")
+        val elapsed = if (scanStartedAt == 0L) 0 else System.currentTimeMillis() - scanStartedAt
+        EventLog.info(
+            "SCAN",
+            "поиск остановлен",
+            details = "устройств: ${known.size}, за ${elapsed} мс"
+        )
         if (_binding != null) {
             binding.scanStart.isEnabled = true
             binding.scanStop.isEnabled = false
@@ -254,7 +321,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         val visible = known.values.filter { matches(it) }.sortedBy { it.distance }
         adapter.submitAll(visible)
         binding.radarView.submit(
-            visible.map { RadarView.Blip(it.address, it.label, it.distance, it.trend) }
+            visible.filterNot { it.classic }
+                .map { RadarView.Blip(it.address, it.label, it.distance, it.trend) }
         )
         binding.searchStatus.text = "Показано: ${visible.size} из ${known.size} · дальность по RSSI"
         detectSpam()
@@ -272,11 +340,65 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun openDevice(device: DeviceUi) {
+        if (device.classic) {
+            showClassicDialog(device)
+            return
+        }
         val intent = Intent(requireContext(), DeviceActivity::class.java)
             .putExtra(DeviceActivity.EXTRA_ADDRESS, device.address)
             .putExtra(DeviceActivity.EXTRA_NAME, device.label)
             .putExtra(DeviceActivity.EXTRA_RAW, device.raw?.let { Hex.compact(it) })
         startActivity(intent)
+    }
+
+    private fun startClassicDiscovery() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.BLUETOOTH_SCAN) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.launch(requiredPermissions())
+            return
+        }
+        stopScan()
+        known.clear()
+        adapter.clear()
+        binding.radarView.submit(emptyList())
+        val btAdapter = scanner.adapter
+        if (btAdapter == null) {
+            toast("Bluetooth недоступен")
+            return
+        }
+        val started = runCatching { btAdapter.startDiscovery() }.getOrDefault(false)
+        classicActive = started
+        binding.searchStatus.text = if (started) {
+            "Поиск Classic (BR/EDR)… обычно 10–12 секунд"
+        } else {
+            "Не удалось запустить поиск Classic"
+        }
+        EventLog.info("SCAN", "classic discovery: $started")
+    }
+
+    private fun showClassicDialog(device: DeviceUi) {
+        val remote = runCatching {
+            val manager = requireContext().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            manager.adapter.getRemoteDevice(device.address)
+        }.getOrNull()
+        AlertDialog.Builder(requireContext())
+            .setTitle(device.label)
+            .setMessage(
+                "Классическое устройство (BR/EDR): ${device.address}.\n" +
+                    "Это не BLE: GATT и характеристики к нему не применяются. " +
+                    "Можно отправить запрос сопряжения или открыть системные настройки Bluetooth."
+            )
+            .setPositiveButton("Сопряжение") { _, _ ->
+                val ok = runCatching { remote?.createBond() }.getOrNull() == true
+                toast(if (ok) "Запрос сопряжения отправлен" else "Не удалось отправить запрос")
+            }
+            .setNeutralButton("Настройки") { _, _ ->
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
     }
 
     private fun startCalibration() {
@@ -365,6 +487,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     override fun onDestroyView() {
         AppControl.unregister("search")
+        runCatching { requireContext().unregisterReceiver(classicReceiver) }
+        runCatching { scanner.adapter?.cancelDiscovery() }
+        classicActive = false
         scanJob?.cancel()
         scanJob = null
         _binding = null

@@ -189,7 +189,10 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
     // --- callbacks ---------------------------------------------------------
 
     override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-        EventLog.add("GATT", "state=$newState status=$status")
+        EventLog.info(
+            "GATT",
+            "состояние=$newState (${if (newState == BluetoothProfile.STATE_CONNECTED) "подключено" else if (newState == BluetoothProfile.STATE_DISCONNECTED) "отключено" else "переход"}), ${GattStatus.describe(status)}"
+        )
         when {
             newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS ->
                 connectWaiter?.complete(true)
@@ -204,7 +207,10 @@ class GattClient(private val context: Context) : BluetoothGattCallback() {
     }
 
     override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-        EventLog.add("GATT", "сервисы: status=$status, найдено ${g.services.size}")
+        EventLog.info(
+            "GATT",
+            "обнаружение сервисов: ${GattStatus.describe(status)}, найдено ${g.services.size}"
+        )
         discoverWaiter?.complete(status == BluetoothGatt.GATT_SUCCESS)
     }
 

@@ -49,6 +49,15 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.namedOnlyDefault = checked
         }
 
+        binding.keepLogsSwitch.isChecked = Prefs.keepLogs
+        binding.keepLogsSwitch.setOnCheckedChangeListener { _, checked ->
+            Prefs.keepLogs = checked
+            toast(
+                if (checked) "Журнал сохранится и подгрузится при следующем запуске"
+                else "При следующем запуске файл журнала будет очищен"
+            )
+        }
+
         binding.txPowerSeek.progress = Prefs.txPower + 100
         updateTxLabel()
         binding.txPowerSeek.setOnSeekBarChangeListener(object :
@@ -72,39 +81,6 @@ class SettingsActivity : AppCompatActivity() {
             EventLog.warn("PANIC", "остановлены все операции приложения")
             toast("Все атаки, реклама и соединения остановлены")
         }
-        binding.demoUnlockSwitch.isChecked = Prefs.aggressionUnlocked
-        binding.openDemoButton.isEnabled = Prefs.aggressionUnlocked
-        binding.openDemoButton.visibility =
-            if (Prefs.aggressionUnlocked) android.view.View.VISIBLE else android.view.View.GONE
-        binding.demoUnlockSwitch.setOnCheckedChangeListener { _, checked ->
-            if (checked && !Prefs.aggressionUnlocked) {
-                androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Экспериментальный режим")
-                    .setMessage(
-                        "Экран демонстрации — визуальная симуляция атаки без передачи в эфир. " +
-                            "Он не глушит и не отключает чужие устройства. " +
-                            "Включая его, вы подтверждаете, что понимаете ограничения и используете приложение только в учебных целях."
-                    )
-                    .setPositiveButton("Принимаю") { _, _ ->
-                        Prefs.aggressionUnlocked = true
-                        binding.openDemoButton.isEnabled = true
-                        binding.openDemoButton.visibility = android.view.View.VISIBLE
-                    }
-                    .setNegativeButton("Отмена") { _, _ ->
-                        binding.demoUnlockSwitch.isChecked = false
-                    }
-                    .setCancelable(false)
-                    .show()
-            } else if (!checked) {
-                Prefs.aggressionUnlocked = false
-                binding.openDemoButton.isEnabled = false
-                binding.openDemoButton.visibility = android.view.View.GONE
-            }
-        }
-        binding.openDemoButton.setOnClickListener {
-            startActivity(android.content.Intent(this, DemoActivity::class.java))
-        }
-
         binding.appInfo.text = buildString {
             appendLine("BLEScope ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             appendLine("Разработчик: airmagicty")

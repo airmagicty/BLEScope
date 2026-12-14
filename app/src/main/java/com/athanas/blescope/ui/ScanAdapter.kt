@@ -28,7 +28,11 @@ class ScanAdapter(
         val b = holder.binding
         b.deviceName.text = device.label
         b.deviceAddress.text = device.address
-        b.deviceSummary.text = device.summary
+        b.deviceSummary.text = if (device.classic) {
+            "Classic (BR/EDR) · GATT недоступен"
+        } else {
+            device.summary
+        }
         b.deviceRssi.text = String.format(Locale.US, "%d dBm", device.rssi)
         b.deviceRssi.setTextColor(rssiColor(b.root.context, device.rssi))
         b.deviceSeen.text = if (device.distance > 0.0) {

@@ -33,8 +33,10 @@ class ScriptRunner(
                     } else {
                         val result = client.read(ch)
                         val value = result.value ?: ByteArray(0)
-                        log("READ ${Knowledge.characteristicLabel(ch.uuid)} = " + Hex.format(value) +
-                            if (result.ok) "" else " (ошибка ${result.status})")
+                        log(
+                            "READ ${Knowledge.characteristicLabel(ch.uuid)} = " + Hex.format(value) +
+                                if (result.ok) "" else " (${GattStatus.describe(result.status)})"
+                        )
                     }
                 }
                 "write" -> {
@@ -48,7 +50,7 @@ class ScriptRunner(
                         val result = client.write(ch, bytes, step.withResponse)
                         log(
                             "WRITE ${Knowledge.characteristicLabel(ch.uuid)} ← " + Hex.format(bytes) +
-                                if (result.ok) "" else " (ошибка ${result.status})"
+                                if (result.ok) "" else " (${GattStatus.describe(result.status)})"
                         )
                     }
                 }
